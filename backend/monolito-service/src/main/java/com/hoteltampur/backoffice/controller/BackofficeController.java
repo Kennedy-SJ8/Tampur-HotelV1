@@ -67,11 +67,17 @@ public class BackofficeController {
     }
 
     @PatchMapping("/limpieza/{numero}/estado")
-    public ResponseEntity<LimpiezaItem> actualizarLimpieza(@PathVariable int numero,
-                                                           @RequestBody Map<String, Object> body) {
+    public ResponseEntity<?> actualizarLimpieza(@PathVariable int numero,
+                                                @RequestBody Map<String, Object> body) {
         boolean limpiada = Boolean.TRUE.equals(body.get("limpiada"));
         String nuevoFlujo = body.getOrDefault("estadoFlujo", "").toString();
-        return ResponseEntity.ok(limpiezaService.actualizarLimpieza(numero, limpiada, nuevoFlujo));
+        try {
+            return ResponseEntity.ok(limpiezaService.actualizarLimpieza(numero, limpiada, nuevoFlujo));
+        } catch (IllegalStateException ex) {
+            return ResponseEntity.status(409).body(Map.of("error", ex.getMessage()));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+        }
     }
 
     @GetMapping("/reportes/ingresos")

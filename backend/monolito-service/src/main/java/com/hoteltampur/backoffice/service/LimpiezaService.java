@@ -17,16 +17,22 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * SRP: Gestiona el flujo diario de limpieza persistido en Supabase.
+ * SRP: Gestiona el flujo diario de limpieza en producción (Supabase).
+ * Regla hotelera:
+ * - Si la habitación está ocupada por un huésped (estado Ocupada o reserva CHECKED_IN),
+ *   la limpieza permanece BLOQUEADA hasta que se registre el Check-out.
+ * - Recién al registrar el Check-out (o pasar la habitación a estado Limpieza)
+ *   se habilita automáticamente como PENDIENTE.
+ * - Al completar la limpieza, la habitación vuelve a estado Libre.
  */
 @Service
 public class LimpiezaService {
 
     private static final DateTimeFormatter FORMATO_HORA = DateTimeFormatter.ofPattern("HH:mm");
-    private static final double PROBABILIDAD_LIMPIEZA = 0.35;
 
     public record LimpiezaItem(String id, String tipo, int piso, int numero, String ala, String estado,
-                               String limpieza, int prioridad, String horaInicio, String horaFin, String estadoFlujo) {}
+                               String limpieza, int prioridad, String horaInicio, String horaFin,
+                               String estadoFlujo, boolean bloqueada, String motivoBloqueo, String huespedActual) {}
 
     private final HabitacionRepository habitacionRepo;
     private final ReservaRepository reservaRepo;
@@ -46,28 +52,54 @@ public class LimpiezaService {
     public List<LimpiezaItem> listarLimpiezaDeHoy() {
         List<HabitacionEntity> habs = habitacionRepo.findAll();
         LocalDate hoy = LocalDate.now(clock);
-        List<ReservaEntity> activasHoy = reservaRepo.findActivasEnRango(hoy, hoy);
+        List<ReservaEntity> todasReservas = reservaRepo.findAll();
 
         Map<Integer, LimpiezaDiariaEntity> estadoBd = limpiezaRepo.findByFecha(hoy).stream()
                 .collect(Collectors.toMap(LimpiezaDiariaEntity::getNumero, e -> e, (a, b) -> a));
 
-        Set<Integer> seleccionadas = seleccionarHabitacionesLimpieza(habs, hoy, activasHoy);
-        seleccionadas.addAll(estadoBd.keySet());
+        List<LimpiezaItem> resultado = new ArrayList<>();
+        for (HabitacionEntity h : habs) {
+            int num = h.getNumeroSeguro();
+            Optional<ReservaEntity> resOcupando = buscarReservaOcupando(h, todasReservas);
+            boolean ocupada = estaOcupadaPorHuesped(h, resOcupando);
+            LimpiezaDiariaEntity reg = estadoBd.get(num);
+            boolean enLimpieza = "Limpieza".equalsIgnoreCase(h.getEstado());
+            boolean tieneRegistroHoy = reg != null;
 
-        return habs.stream()
-                .filter(h -> seleccionadas.contains(h.getNumeroSeguro()))
-                .map(h -> {
-                    int num = h.getNumeroSeguro();
-                    LimpiezaDiariaEntity reg = estadoBd.get(num);
-                    boolean limpiada = reg != null && reg.isLimpiada();
-                    int prioridad = calcularPrioridad(h, num, hoy, activasHoy);
-                    String inicio = reg != null && reg.getHoraInicio() != null ? reg.getHoraInicio() : "";
-                    String fin = reg != null && reg.getHoraFin() != null ? reg.getHoraFin() : "";
-                    String flujo = limpiada ? "completada"
-                            : (reg != null && reg.getEstadoFlujo() != null ? reg.getEstadoFlujo() : "pendiente");
-                    return new LimpiezaItem(h.getId(), h.getTipo(), h.getPisoSeguro(), num, h.getAla(), h.getEstado(),
-                            limpiada ? "limpiada" : "pendiente", prioridad, inicio, fin, flujo);
-                })
+            // Solo mostrar habitaciones relevantes en producción:
+            // 1) En estado Limpieza (post Check-out), 2) Ocupadas (bloqueadas hasta Check-out),
+            // 3) Con registro de limpieza hoy (en curso o ya limpiadas).
+            if (!enLimpieza && !ocupada && !tieneRegistroHoy) {
+                continue;
+            }
+
+            if (ocupada) {
+                String huesped = resOcupando.map(ReservaEntity::getNombre).orElse("Huésped alojado");
+                resultado.add(new LimpiezaItem(
+                        h.getId(), h.getTipo(), h.getPisoSeguro(), num, h.getAla(), "Ocupada",
+                        "bloqueada", 3, "", "", "bloqueada", true,
+                        "Ocupada por " + huesped + ". Se habilitará automáticamente tras el Check-out.",
+                        huesped
+                ));
+                continue;
+            }
+
+            boolean limpiada = reg != null && reg.isLimpiada() && !enLimpieza;
+            String inicio = reg != null && reg.getHoraInicio() != null ? reg.getHoraInicio() : "";
+            String fin = reg != null && reg.getHoraFin() != null ? reg.getHoraFin() : "";
+            String flujo = limpiada
+                    ? "completada"
+                    : (reg != null && "en_curso".equalsIgnoreCase(reg.getEstadoFlujo()) ? "en_curso" : "pendiente");
+            int prioridad = limpiada ? 4 : ("en_curso".equals(flujo) ? 1 : 2);
+
+            resultado.add(new LimpiezaItem(
+                    h.getId(), h.getTipo(), h.getPisoSeguro(), num, h.getAla(), h.getEstado(),
+                    limpiada ? "limpiada" : "pendiente", prioridad, inicio, fin,
+                    flujo, false, "", ""
+            ));
+        }
+
+        return resultado.stream()
                 .sorted(Comparator.comparingInt(LimpiezaItem::prioridad).thenComparingInt(LimpiezaItem::numero))
                 .toList();
     }
@@ -77,6 +109,14 @@ public class LimpiezaService {
                 .filter(h -> h.getNumeroSeguro() == numero)
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Habitación no encontrada: " + numero));
+
+        List<ReservaEntity> todasReservas = reservaRepo.findAll();
+        Optional<ReservaEntity> resOcupando = buscarReservaOcupando(entity, todasReservas);
+        if (estaOcupadaPorHuesped(entity, resOcupando)) {
+            String huesped = resOcupando.map(ReservaEntity::getNombre).orElse("un huésped");
+            throw new IllegalStateException("La habitación " + entity.getId() + " está ocupada por " + huesped
+                    + ". La limpieza está bloqueada hasta que se registre el Check-out.");
+        }
 
         LocalDate hoy = LocalDate.now(clock);
         String clave = hoy + "_" + entity.getId();
@@ -88,72 +128,67 @@ public class LimpiezaService {
             if (reg.getHoraInicio() == null || reg.getHoraInicio().isBlank()) {
                 reg.setHoraInicio(LocalTime.now(clock).format(FORMATO_HORA));
             }
+            reg.setLimpiada(false);
             reg.setEstadoFlujo("en_curso");
             entity.setEstado("Limpieza");
             habitacionRepo.save(entity);
         } else if ("completada".equals(nuevoFlujo) || limpiada) {
+            if (reg.getHoraInicio() == null || reg.getHoraInicio().isBlank()) {
+                reg.setHoraInicio(LocalTime.now(clock).format(FORMATO_HORA));
+            }
             reg.setLimpiada(true);
             reg.setEstadoFlujo("completada");
             reg.setHoraFin(LocalTime.now(clock).format(FORMATO_HORA));
             if ("Limpieza".equalsIgnoreCase(entity.getEstado())) {
-                List<ReservaEntity> activasHoy = reservaRepo.findActivasEnRango(hoy, hoy);
-                boolean ocupadaHoy = activasHoy.stream()
-                        .filter(r -> entity.getId().equalsIgnoreCase(r.getNumeroHabitacion()))
-                        .filter(r -> !"CHECKED_OUT".equalsIgnoreCase(r.getEstadoEstadia()))
-                        .anyMatch(r -> !hoy.isBefore(r.getFechaEntrada()) && hoy.isBefore(r.getFechaSalida()));
-                entity.setEstado(ocupadaHoy ? "Ocupada" : "Libre");
+                entity.setEstado("Libre");
                 habitacionRepo.save(entity);
             }
         } else {
+            reg.setLimpiada(false);
             reg.setEstadoFlujo("pendiente");
+            reg.setHoraFin(null);
+            entity.setEstado("Limpieza");
+            habitacionRepo.save(entity);
         }
         reg.setActualizadoEn(LocalDateTime.now(clock));
         limpiezaRepo.save(reg);
 
-        List<ReservaEntity> activasHoy = reservaRepo.findActivasEnRango(hoy, hoy);
-        int prioridad = calcularPrioridad(entity, numero, hoy, activasHoy);
+        boolean completada = reg.isLimpiada();
+        int prioridad = completada ? 4 : ("en_curso".equals(reg.getEstadoFlujo()) ? 1 : 2);
         return new LimpiezaItem(
                 entity.getId(), entity.getTipo(), entity.getPisoSeguro(), entity.getNumeroSeguro(),
                 entity.getAla(), entity.getEstado(),
-                reg.isLimpiada() ? "limpiada" : "pendiente", prioridad,
+                completada ? "limpiada" : "pendiente", prioridad,
                 reg.getHoraInicio() != null ? reg.getHoraInicio() : "",
                 reg.getHoraFin() != null ? reg.getHoraFin() : "",
-                reg.getEstadoFlujo() != null ? reg.getEstadoFlujo() : "pendiente"
+                reg.getEstadoFlujo() != null ? reg.getEstadoFlujo() : "pendiente",
+                false, "", ""
         );
     }
 
+    /** Selecciona habitaciones que realmente requieren limpieza hoy (solo post Check-out o estado Limpieza). */
     public Set<Integer> seleccionarHabitacionesLimpieza(List<HabitacionEntity> habitaciones,
                                                         LocalDate hoy,
                                                         List<ReservaEntity> activasHoy) {
-        Random azar = new Random(hoy.toEpochDay());
         Set<Integer> seleccionadas = new HashSet<>();
         for (HabitacionEntity h : habitaciones) {
-            int num = h.getNumeroSeguro();
-            if ("Limpieza".equalsIgnoreCase(h.getEstado())
-                    || tieneMovimientoHoy(h.getId(), hoy, activasHoy)
-                    || azar.nextDouble() < PROBABILIDAD_LIMPIEZA) {
-                seleccionadas.add(num);
+            if ("Limpieza".equalsIgnoreCase(h.getEstado())) {
+                seleccionadas.add(h.getNumeroSeguro());
             }
-        }
-        List<HabitacionEntity> ordenadas = new ArrayList<>(habitaciones);
-        Collections.shuffle(ordenadas, azar);
-        for (HabitacionEntity h : ordenadas) {
-            if (seleccionadas.size() >= Math.min(8, habitaciones.size())) break;
-            seleccionadas.add(h.getNumeroSeguro());
         }
         return seleccionadas;
     }
 
-    private boolean tieneMovimientoHoy(String idHab, LocalDate hoy, List<ReservaEntity> activasHoy) {
-        return activasHoy.stream()
-                .filter(r -> idHab.equalsIgnoreCase(r.getNumeroHabitacion()))
-                .anyMatch(r -> hoy.equals(r.getFechaSalida()) || hoy.equals(r.getFechaEntrada()));
+    public boolean estaOcupadaPorHuesped(HabitacionEntity h, Optional<ReservaEntity> resOcupando) {
+        return "Ocupada".equalsIgnoreCase(h.getEstado()) || resOcupando.isPresent();
     }
 
-    private int calcularPrioridad(HabitacionEntity h, int numero, LocalDate hoy, List<ReservaEntity> activasHoy) {
-        if ("Limpieza".equalsIgnoreCase(h.getEstado()) || tieneMovimientoHoy(h.getId(), hoy, activasHoy)) {
-            return 1;
-        }
-        return (numero % 2 == 0) ? 2 : 3;
+    public Optional<ReservaEntity> buscarReservaOcupando(HabitacionEntity h, List<ReservaEntity> reservas) {
+        if (reservas == null || h == null) return Optional.empty();
+        return reservas.stream()
+                .filter(r -> !"Cancelada".equalsIgnoreCase(r.getEstado()))
+                .filter(r -> h.getId().equalsIgnoreCase(r.getNumeroHabitacion()))
+                .filter(r -> "CHECKED_IN".equalsIgnoreCase(r.getEstadoEstadia()))
+                .findFirst();
     }
 }

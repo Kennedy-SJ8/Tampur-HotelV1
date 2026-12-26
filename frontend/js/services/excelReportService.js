@@ -998,7 +998,9 @@ export async function construirLibroExcel(ExcelJS, { reservas = [], pagos = [], 
     row.height = 22;
     const bg = idx % 2 === 1 ? PALETTE.surface : PALETTE.white;
     const estH = h.estado || 'Libre';
-    const limpH = h.limpieza === 'limpiada' ? 'Limpia' : (h.limpieza === 'pendiente' ? 'Pendiente' : '—');
+    const limpH = h.limpieza === 'bloqueada'
+      ? 'Bloqueada (Ocupada)'
+      : (h.limpieza === 'limpiada' ? 'Limpia' : (h.limpieza === 'pendiente' ? 'Pendiente' : '—'));
 
     const vals = [
       Number(h.piso || 1),
@@ -1029,6 +1031,7 @@ export async function construirLibroExcel(ExcelJS, { reservas = [], pagos = [], 
     applyBadgeStyle(row.getCell(9), estH === 'Libre' ? 'ok' : (estH === 'Ocupada' ? 'err' : (estH === 'Limpieza' ? 'warn' : 'neutral')));
     if (limpH === 'Limpia') applyBadgeStyle(row.getCell(10), 'ok');
     else if (limpH === 'Pendiente') applyBadgeStyle(row.getCell(10), 'warn');
+    else if (limpH.startsWith('Bloqueada')) applyBadgeStyle(row.getCell(10), 'err');
   });
 
   if (habitaciones.length > 0) {

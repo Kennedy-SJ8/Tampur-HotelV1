@@ -885,67 +885,128 @@ async function renderLimpieza() {
 
 function pintarLimpieza(habitaciones, desdeServidor, confirmadas) {
   const cont = document.getElementById('dashContenido');
-  const totalLimpiadas = habitaciones.filter(h => h.limpieza === 'limpiada').length;
-  const total = habitaciones.length;
-  const pct = total ? Math.round((totalLimpiadas / total) * 100) : 100;
+  const bloqueadas = habitaciones.filter(h => h.bloqueada || h.estadoFlujo === 'bloqueada' || h.limpieza === 'bloqueada');
+  const limpiadas = habitaciones.filter(h => !h.bloqueada && h.limpieza === 'limpiada');
+  const enCurso = habitaciones.filter(h => !h.bloqueada && h.estadoFlujo === 'en_curso');
+  const pendientes = habitaciones.filter(h => !h.bloqueada && h.limpieza !== 'limpiada' && h.estadoFlujo !== 'en_curso');
+  const habilitadas = pendientes.length + enCurso.length + limpiadas.length;
+  const pct = habilitadas ? Math.round((limpiadas.length / habilitadas) * 100) : 100;
+
   const porPiso = {};
   habitaciones.forEach(h => { (porPiso[h.piso] = porPiso[h.piso] || []).push(h); });
 
   const bloquesPiso = Object.keys(porPiso).sort().map(piso => {
     const filas = porPiso[piso].sort((a, b) => a.numero - b.numero).map(h => {
-      const esLimpiada = h.limpieza === 'limpiada';
-      const prio = h.prioridad === 1
-        ? '<span class="prio-dot alta" title="Prioridad alta"></span>'
-        : h.prioridad === 2
-          ? '<span class="prio-dot media" title="Prioridad media"></span>'
-          : '<span class="prio-dot normal" title="Prioridad normal"></span>';
-      const flujo = h.estadoFlujo || 'pendiente';
-      const btnFlujo = flujo === 'pendiente'
-        ? `<button class="btn-sm btn-confirmar" data-limp-iniciar="${Number(h.numero)}">Iniciar</button>`
+      const esBloqueada = Boolean(h.bloqueada || h.estadoFlujo === 'bloqueada' || h.limpieza === 'bloqueada');
+      const esLimpiada = !esBloqueada && h.limpieza === 'limpiada';
+      const flujo = esBloqueada ? 'bloqueada' : (h.estadoFlujo || (esLimpiada ? 'completada' : 'pendiente'));
+
+      if (esBloqueada) {
+        return `
+        <div class="limp-card bloqueada" data-limp-filtro="bloqueada">
+          <div class="limp-card-top">
+            <span class="btn-ico-inline">${svgIcon('lock')} <b>Hab. ${Number(h.numero)}</b></span>
+            <span class="limp-badge locked">Ocupada</span>
+          </div>
+          <div class="limp-meta">${escapeHtml(h.tipo)} · ${escapeHtml(h.huespedActual || 'Huésped en habitación')}</div>
+          <div class="limp-lock-note">Limpieza bloqueada hasta registrar el Check-out.</div>
+          <div class="limp-actions">
+            <button type="button" class="btn-sm btn-eliminar btn-ico-inline" disabled style="opacity:.65;cursor:not-allowed;width:100%;">${svgIcon('lock')} Esperando Check-out</button>
+          </div>
+        </div>`;
+      }
+
+      const cardCls = esLimpiada ? 'limpiada' : (flujo === 'en_curso' ? 'en-curso' : 'pendiente');
+      const badgeHtml = esLimpiada
+        ? `<span class="limp-badge ok btn-ico-inline">${svgIcon('check')} Limpia</span>`
         : flujo === 'en_curso'
-          ? `<button class="btn-sm btn-confirmar" data-limp-completar="${Number(h.numero)}">Completar</button>`
-          : `<span class="flujo-completada">${svgIcon('check')}</span>`;
+          ? `<span class="limp-badge progress btn-ico-inline">${svgIcon('sparkles')} En curso</span>`
+          : `<span class="limp-badge pend btn-ico-inline">${svgIcon('clock')} Pendiente</span>`;
+
+      const btnFlujo = flujo === 'pendiente'
+        ? `<button type="button" class="btn-sm btn-confirmar btn-ico-inline" data-limp-iniciar="${Number(h.numero)}">${svgIcon('sparkles')} Iniciar</button>`
+        : flujo === 'en_curso'
+          ? `<button type="button" class="btn-sm btn-confirmar btn-ico-inline" data-limp-completar="${Number(h.numero)}">${svgIcon('check')} Completar y Liberar</button>`
+          : `<span class="flujo-completada btn-ico-inline">${svgIcon('checkCircle')} Lista (Libre)</span>`;
+
       return `
-      <div class="limp-card ${esLimpiada ? 'limpiada' : ''}">
+      <div class="limp-card ${cardCls}" data-limp-filtro="${escapeHtml(flujo)}">
         <div class="limp-card-top">
-          <span>${prio} <b>${Number(h.numero)}</b></span>
-          <span>${escapeHtml(h.tipo)}</span>
+          <span><b>Hab. ${Number(h.numero)}</b> · ${escapeHtml(h.tipo)}</span>
+          ${badgeHtml}
         </div>
-        <div style="font-size:.8rem;color:var(--text-muted);margin:6px 0;">
-          ${escapeHtml(h.estado)} ${h.horaInicio ? `· ${escapeHtml(h.horaInicio)}${h.horaFin ? '→' + escapeHtml(h.horaFin) : ''}` : ''}
+        <div class="limp-meta">
+          ${escapeHtml(h.estado)} ${h.horaInicio ? `· ${escapeHtml(h.horaInicio)}${h.horaFin ? ' → ' + escapeHtml(h.horaFin) : ''}` : '· Post Check-out'}
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
+        <div class="limp-actions">
           ${btnFlujo}
-          <input type="checkbox" ${esLimpiada ? 'checked' : ''} data-limp-check="${Number(h.numero)}">
+          <label class="limp-check-lbl" title="Marcar como limpiada">
+            <input type="checkbox" ${esLimpiada ? 'checked' : ''} data-limp-check="${Number(h.numero)}">
+          </label>
         </div>
       </div>`;
     }).join('');
     return `<div class="limp-piso" style="margin-top:18px;"><h3 style="margin-bottom:10px;">Piso ${escapeHtml(piso)}</h3><div class="limp-grid">${filas}</div></div>`;
   }).join('');
 
+  const vacioHtml = !habitaciones.length
+    ? `<div class="arch-empty" style="margin-top:16px;">No hay habitaciones ocupadas ni pendientes de limpieza en este momento.<br><small>Cuando un huésped realice Check-out, su habitación aparecerá aquí automáticamente como <b>Pendiente</b>.</small></div>`
+    : bloquesPiso;
+
   cont.innerHTML = `
     <div class="tarjetas-kpi">
-      <div class="kpi"><div class="num">${total}</div><div class="lbl">Para limpiar hoy</div></div>
-      <div class="kpi"><div class="num">${totalLimpiadas}</div><div class="lbl">Ya limpiadas</div></div>
-      <div class="kpi"><div class="num">${total - totalLimpiadas}</div><div class="lbl">Pendientes</div></div>
-      <div class="kpi"><div class="num">${pct}%</div><div class="lbl">Progreso</div></div>
+      <div class="kpi"><div class="num">${pendientes.length}</div><div class="lbl">Pendientes (Post Check-out)</div></div>
+      <div class="kpi"><div class="num">${enCurso.length}</div><div class="lbl">En limpieza ahora</div></div>
+      <div class="kpi"><div class="num">${bloqueadas.length}</div><div class="lbl">Bloqueadas (Ocupadas)</div></div>
+      <div class="kpi"><div class="num">${limpiadas.length} <small>(${pct}%)</small></div><div class="lbl">Limpiadas hoy</div></div>
     </div>
-    <div style="margin-bottom:16px;"><button class="btn btn-primario btn-ico-inline" id="btnImprimirLimp">${svgIcon('printer')} Imprimir lista</button></div>
-    ${confirmadas.length ? `<p style="font-size:.86rem;color:var(--text-muted);margin-bottom:12px;">Reservas confirmadas activas: <b>${confirmadas.length}</b></p>` : ''}
-    ${bloquesPiso}`;
+    <div class="mon-toolbar-card">
+      <div class="mon-pill-group" id="limpFiltroPills">
+        <button type="button" class="mon-pill activo" data-lf="">Todas (${habitaciones.length})</button>
+        <button type="button" class="mon-pill" data-lf="pendiente">Pendientes (${pendientes.length})</button>
+        <button type="button" class="mon-pill" data-lf="en_curso">En curso (${enCurso.length})</button>
+        <button type="button" class="mon-pill" data-lf="bloqueada">Bloqueadas (${bloqueadas.length})</button>
+        <button type="button" class="mon-pill" data-lf="completada">Limpiadas (${limpiadas.length})</button>
+      </div>
+      <div class="mon-toolbar-actions">
+        <button class="btn-sm btn-confirmar btn-ico-inline" id="btnImprimirLimp">${svgIcon('printer')} Imprimir lista</button>
+      </div>
+    </div>
+    ${confirmadas.length ? `<p class="res-sub" style="margin:0 0 8px 4px;">Reservas confirmadas activas: <b>${confirmadas.length}</b> · Las habitaciones ocupadas permanecen bloqueadas hasta que el huésped haga Check-out.</p>` : ''}
+    ${vacioHtml}`;
 
   document.getElementById('btnImprimirLimp')?.addEventListener('click', () => window.print());
+  document.querySelectorAll('#limpFiltroPills .mon-pill').forEach(pill => {
+    pill.addEventListener('click', () => {
+      const f = pill.dataset.lf || '';
+      document.querySelectorAll('#limpFiltroPills .mon-pill').forEach(p => p.classList.toggle('activo', p === pill));
+      cont.querySelectorAll('.limp-card').forEach(card => {
+        card.style.display = !f || card.dataset.limpFiltro === f ? '' : 'none';
+      });
+      cont.querySelectorAll('.limp-piso').forEach(sec => {
+        const visibles = sec.querySelectorAll('.limp-card:not([style*="display: none"])').length;
+        sec.style.display = visibles ? '' : 'none';
+      });
+    });
+  });
   cont.querySelectorAll('[data-limp-iniciar]').forEach(b => b.addEventListener('click', () => actualizarLimpieza(b.dataset.limpIniciar, { estadoFlujo: 'en_curso' })));
   cont.querySelectorAll('[data-limp-completar]').forEach(b => b.addEventListener('click', () => actualizarLimpieza(b.dataset.limpCompletar, { limpiada: true, estadoFlujo: 'completada' })));
-  cont.querySelectorAll('[data-limp-check]').forEach(cb => cb.addEventListener('change', () => actualizarLimpieza(cb.dataset.limpCheck, { limpiada: cb.checked })));
+  cont.querySelectorAll('[data-limp-check]').forEach(cb => cb.addEventListener('change', () => actualizarLimpieza(cb.dataset.limpCheck, { limpiada: cb.checked, estadoFlujo: cb.checked ? 'completada' : 'pendiente' })));
 }
 
 async function actualizarLimpieza(numero, payload) {
   try {
-    await fetchAdmin(API_BACKOFFICE + '/api/limpieza/' + numero + '/estado', {
+    const res = await fetchAdmin(API_BACKOFFICE + '/api/limpieza/' + numero + '/estado', {
       method: 'PATCH',
       body: JSON.stringify(payload)
     });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      showToast(data.error || 'No se pudo actualizar la limpieza de esta habitación.', 'warn', 4200);
+      return;
+    }
+    if (payload.estadoFlujo === 'en_curso') showToast(`Limpieza iniciada en habitación ${numero}.`, 'info', 2200);
+    else if (payload.limpiada || payload.estadoFlujo === 'completada') showToast(`Habitación ${numero} limpiada y liberada.`, 'ok', 2600);
   } catch (e) {}
   renderLimpieza();
 }

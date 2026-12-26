@@ -62,11 +62,13 @@ export function createFloorPlanController({ containerId, mode = 'public', onSele
     }
 
     // Modo Admin (operativo completo)
-    const limpBadge = h.limpieza === 'limpiada'
-      ? `<span class="arch-limp ok btn-ico-inline" title="Limpiada hoy">${svgIcon('check')} Limpia</span>`
-      : h.limpieza === 'pendiente'
-        ? `<span class="arch-limp pend btn-ico-inline" title="Pendiente de limpieza">${svgIcon('sparkles')} Limpiar</span>`
-        : '';
+    const limpBadge = h.limpieza === 'bloqueada'
+      ? `<span class="arch-limp locked btn-ico-inline" title="Limpieza bloqueada mientras el huésped ocupa la habitación">${svgIcon('lock')} En uso</span>`
+      : h.limpieza === 'limpiada'
+        ? `<span class="arch-limp ok btn-ico-inline" title="Limpiada hoy">${svgIcon('check')} Limpia</span>`
+        : h.limpieza === 'pendiente'
+          ? `<span class="arch-limp pend btn-ico-inline" title="Pendiente de limpieza (post Check-out)">${svgIcon('sparkles')} Limpiar</span>`
+          : '';
 
     const huespedHtml = h.huespedActual
       ? `<div class="arch-guest-box">

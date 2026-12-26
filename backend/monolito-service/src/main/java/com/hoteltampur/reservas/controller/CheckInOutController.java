@@ -256,6 +256,7 @@ public class CheckInOutController {
             reservaRepo.save(r);
 
             actualizarEstadoHabitacion(r.getNumeroHabitacion(), "Ocupada");
+            bloquearLimpiezaMientrasOcupada(r.getNumeroHabitacion(), hoyLima);
 
             EventoQrEntity evento = new EventoQrEntity(
                     "EVQ-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(),
@@ -454,6 +455,20 @@ public class CheckInOutController {
                 .map(HabitacionEntity::getId)
                 .findFirst()
                 .orElse(null);
+    }
+
+    private void bloquearLimpiezaMientrasOcupada(String idHabitacion, LocalDate fecha) {
+        if (idHabitacion == null || idHabitacion.isBlank()) return;
+        String clave = fecha + "_" + idHabitacion.trim().toUpperCase();
+        limpiezaRepo.findById(clave).ifPresent(item -> {
+            if (!item.isLimpiada()) {
+                item.setEstadoFlujo("bloqueada");
+                item.setHoraInicio(null);
+                item.setHoraFin(null);
+                item.setActualizadoEn(LocalDateTime.now(clock));
+                limpiezaRepo.save(item);
+            }
+        });
     }
 
     private void programarLimpiezaUrgente(String idHabitacion, LocalDate fecha) {

@@ -4345,3 +4345,79 @@ body.tema-oscuro .efectivo-info-box strong {
   color: var(--text-muted);
   font-size: 0.82rem;
 }
+
+/* Estados visuales de Limpieza del Día (Bloqueada por huésped vs Pendiente Post Check-out) */
+.limp-grid {
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+}
+.limp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: 16px;
+  padding: 16px;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+.limp-card.pendiente {
+  border-top: 4px solid #f59e0b;
+}
+.limp-card.en-curso {
+  border-top: 4px solid #10b981;
+}
+.limp-card.bloqueada {
+  border-top: 4px solid #e11d48;
+  background: var(--bg-surface);
+  opacity: 0.9;
+}
+.limp-card.limpiada {
+  border-top: 4px solid #059669;
+  opacity: 0.8;
+}
+.limp-meta {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+.limp-lock-note {
+  font-size: 0.74rem;
+  color: #be123c;
+  background: rgba(225, 29, 72, 0.1);
+  border-radius: 10px;
+  padding: 7px 10px;
+  line-height: 1.35;
+  font-weight: 600;
+}
+body.tema-oscuro .limp-lock-note {
+  color: #fda4af;
+  background: rgba(244, 63, 94, 0.16);
+}
+.limp-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+.limp-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.limp-badge.pend { background: rgba(245, 158, 11, 0.16); color: #b45309; }
+.limp-badge.progress { background: rgba(16, 185, 129, 0.16); color: #059669; }
+.limp-badge.ok { background: rgba(16, 185, 129, 0.16); color: #047857; }
+.limp-badge.locked { background: rgba(225, 29, 72, 0.14); color: #be123c; }
+body.tema-oscuro .limp-badge.locked { color: #fda4af; }
+.arch-limp.locked {
+  background: rgba(225, 29, 72, 0.14);
+  color: #be123c;
+}
+body.tema-oscuro .arch-limp.locked {
+  color: #fda4af;
+}
+.flujo-completada {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #059669;
+}

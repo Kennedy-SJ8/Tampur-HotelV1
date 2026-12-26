@@ -96,22 +96,31 @@ public class OcupacionService {
                                           Set<Integer> seleccionadas) {
         int num = h.getNumeroSeguro();
         LimpiezaDiariaEntity reg = estadoBd.get(num);
-        String limpieza = "";
-        if (seleccionadas.contains(num)) {
-            limpieza = (reg != null && reg.isLimpiada()) ? "limpiada" : "pendiente";
-        }
 
         Optional<ReservaEntity> reservaHoy = activasHoy.stream()
                 .filter(r -> h.getId().equalsIgnoreCase(r.getNumeroHabitacion()))
                 .filter(r -> !"CHECKED_OUT".equalsIgnoreCase(r.getEstadoEstadia()))
                 .filter(r -> "Confirmada".equalsIgnoreCase(r.getEstado()) || "CHECKED_IN".equalsIgnoreCase(r.getEstadoEstadia()))
                 .filter(r -> r.getFechaEntrada() != null && r.getFechaSalida() != null)
-                .filter(r -> !hoy.isBefore(r.getFechaEntrada()) && hoy.isBefore(r.getFechaSalida()))
+                .filter(r -> "CHECKED_IN".equalsIgnoreCase(r.getEstadoEstadia())
+                        || (!hoy.isBefore(r.getFechaEntrada()) && hoy.isBefore(r.getFechaSalida())))
                 .findFirst();
 
         String estadoEfectivo = h.getEstado();
+        boolean ocupadaReal = "Ocupada".equalsIgnoreCase(estadoEfectivo)
+                || reservaHoy.map(r -> "CHECKED_IN".equalsIgnoreCase(r.getEstadoEstadia())).orElse(false);
         if ("Libre".equalsIgnoreCase(estadoEfectivo) && reservaHoy.isPresent()) {
             estadoEfectivo = "Ocupada";
+            ocupadaReal = true;
+        }
+
+        String limpieza = "";
+        if (ocupadaReal) {
+            limpieza = "bloqueada";
+        } else if ("Limpieza".equalsIgnoreCase(estadoEfectivo)) {
+            limpieza = "pendiente";
+        } else if (seleccionadas.contains(num) && reg != null) {
+            limpieza = reg.isLimpiada() ? "limpiada" : "pendiente";
         }
 
         return new HabitacionPlanoDTO(
