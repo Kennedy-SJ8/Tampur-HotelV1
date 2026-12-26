@@ -4982,7 +4982,7 @@ body.tema-oscuro .legal-tab.activo {
   position: fixed;
   left: 20px;
   bottom: 20px;
-  z-index: 64;
+  z-index: 75;
   width: min(470px, calc(100vw - 104px));
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
@@ -5127,6 +5127,10 @@ body.tema-oscuro .cookie-switch i {
   font-size: 0.78rem;
   border-radius: 12px;
   justify-content: center;
+  outline: none;
+}
+.cookie-actions button:focus-visible {
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.28);
 }
 .cookie-btn-accept {
   box-shadow: 0 8px 18px -6px rgba(5, 150, 105, 0.45);
