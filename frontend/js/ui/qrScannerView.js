@@ -2,6 +2,7 @@
 
 import { API_RESERVAS, fetchAdmin } from '../core/apiClient.js';
 import { escapeHtml, formatearFechaHora, badgeEstadoEstadia, reproducirBeep, showToast, svgIcon } from '../core/utils.js';
+import { exportarReporteExcelProfesional } from '../services/excelReportService.js';
 
 let qrScannerInst = null;
 let qrCamaraActiva = false;
@@ -125,7 +126,10 @@ export async function renderQrScanner() {
           <h3>Bitácora QR · Última Operación Aceptada</h3>
           <p class="qr-sub">Muestra el último Check-in o Check-out aceptado por cada reserva.</p>
         </div>
-        <button type="button" class="btn-sm btn-confirmar btn-ico-inline" id="btnQrExportCsv">${svgIcon('download')} Exportar CSV</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn-sm btn-confirmar btn-ico-inline" id="btnQrExportExcel">${svgIcon('excel')} Excel (.xlsx)</button>
+          <button type="button" class="btn-sm btn-eliminar btn-ico-inline" id="btnQrExportCsv">${svgIcon('download')} CSV</button>
+        </div>
       </div>
       <div id="qrHistorialWrap"></div>
     </div>
@@ -135,6 +139,7 @@ export async function renderQrScanner() {
   document.getElementById('btnQrCamStop')?.addEventListener('click', detenerCamaraQr);
   document.getElementById('btnQrManualProc')?.addEventListener('click', procesarInputManualQr);
   document.getElementById('btnQrRefresh')?.addEventListener('click', cargarDatosQrDashboard);
+  document.getElementById('btnQrExportExcel')?.addEventListener('click', e => exportarReporteExcelProfesional(e.currentTarget));
   document.getElementById('btnQrExportCsv')?.addEventListener('click', exportarHistorialQrCsv);
 
   const inpManual = document.getElementById('qrManualInput');

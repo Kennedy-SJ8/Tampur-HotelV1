@@ -7,6 +7,7 @@ import { createFloorPlanController } from './floorPlanView.js';
 import { renderQrScanner, detenerCamaraQr } from './qrScannerView.js';
 import { renderDashboardEjecutivo, renderSeguridadAdmin } from './adminSecurityView.js';
 import { mostrarPaseEnVisor } from './bookingModal.js';
+import { exportarReporteExcelProfesional } from '../services/excelReportService.js';
 
 let reservasCacheAdmin = [];
 let adminFloorController = null;
@@ -196,7 +197,10 @@ async function renderReservas() {
           <option value="plin">Plin</option>
           <option value="efectivo">Efectivo</option>
         </select>
-        ${puedeOperar ? `<button type="button" class="btn-sm btn-confirmar btn-ico-inline" id="btnIrQr" style="margin-left:auto;">${svgIcon('qr')} Escáner QR</button>` : '<span class="chip-metodo" style="margin-left:auto;">Modo consulta (Rol ' + escapeHtml(rolActual) + ')</span>'}
+        <div class="mon-toolbar-actions">
+          <button type="button" class="btn-sm btn-confirmar btn-ico-inline" id="btnExportarExcelMon">${svgIcon('excel')} Excel (.xlsx)</button>
+          ${puedeOperar ? `<button type="button" class="btn-sm btn-confirmar btn-ico-inline" id="btnIrQr">${svgIcon('qr')} Escáner QR</button>` : '<span class="chip-metodo">Modo consulta (Rol ' + escapeHtml(rolActual) + ')</span>'}
+        </div>
       </div>`;
 
     const filas = rs.map(r => {
@@ -301,6 +305,7 @@ async function renderReservas() {
       if (lbl) lbl.textContent = `Mostrando ${visibles} de ${rs.length} reservas`;
     };
 
+    document.getElementById('btnExportarExcelMon')?.addEventListener('click', e => exportarReporteExcelProfesional(e.currentTarget));
     document.getElementById('btnIrQr')?.addEventListener('click', () => cambiarTab('qr'));
     let deb;
     document.getElementById('filtroReservas')?.addEventListener('input', () => { clearTimeout(deb); deb = setTimeout(filtrar, 150); });
@@ -958,6 +963,9 @@ async function renderCaja() {
   const ingConf = confirmadas.reduce((s, r) => s + Number(r.total || 0), 0);
   const ingPend = pendientes.reduce((s, r) => s + Number(r.total || 0), 0);
   cont.innerHTML = `
+    <div style="display:flex;justify-content:flex-end;margin-bottom:14px;">
+      <button type="button" class="btn btn-primario btn-ico-inline" id="btnExportarExcelCaja">${svgIcon('excel')} Descargar Reporte Excel Ejecutivo (.xlsx)</button>
+    </div>
     <div class="tarjetas-kpi">
       <div class="kpi"><div class="num">S/ ${Number(ingConf + ingPend).toLocaleString('en-US')}</div><div class="lbl">Proyectado (confirmadas + pendientes)</div></div>
       <div class="kpi"><div class="num">S/ ${Number(ingConf).toLocaleString('en-US')}</div><div class="lbl">Ingresos confirmados</div></div>
@@ -968,6 +976,7 @@ async function renderCaja() {
       <div class="kpi"><div class="num">${confirmadas.length}</div><div class="lbl">Confirmadas</div></div>
       <div class="kpi"><div class="num">${canceladas.length}</div><div class="lbl">Canceladas</div></div>
     </div>`;
+  document.getElementById('btnExportarExcelCaja')?.addEventListener('click', e => exportarReporteExcelProfesional(e.currentTarget));
 }
 
 // ── 6. Gestión de Tarifas ──

@@ -4098,6 +4098,13 @@ section.bloque {
 }
 
 /* Barra de filtros de Monitorear Reservas: apilada verticalmente en pantallas medianas/chicas */
+.mon-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
 @media (max-width: 900px) {
   .mon-toolbar-card {
     flex-direction: column;
@@ -4112,10 +4119,16 @@ section.bloque {
     justify-content: center;
   }
   #filtroPago,
-  #btnIrQr {
+  #btnIrQr,
+  #btnExportarExcelMon {
     width: 100%;
     margin-left: 0 !important;
     justify-content: center;
+  }
+  .mon-toolbar-actions {
+    width: 100%;
+    margin-left: 0 !important;
+    flex-direction: column;
   }
   .va-header {
     flex-direction: column;

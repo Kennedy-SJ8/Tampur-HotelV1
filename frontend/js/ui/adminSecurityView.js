@@ -3,6 +3,7 @@
 
 import { API_BACKOFFICE, fetchAdmin, getAdminProfile } from '../core/apiClient.js';
 import { escapeHtml, formatearFechaHora, showToast, svgIcon } from '../core/utils.js';
+import { exportarReporteExcelProfesional } from '../services/excelReportService.js';
 
 export async function renderDashboardEjecutivo() {
   document.getElementById('dashTitulo').textContent = 'Dashboard Ejecutivo · Analítica Hotelera';
@@ -59,7 +60,10 @@ export async function renderDashboardEjecutivo() {
               <h3>Ocupación en Vivo por Piso</h3>
               <p class="qr-sub">Distribución real de las 20 habitaciones (Pisos 1–4).</p>
             </div>
-            <button type="button" class="btn-sm btn-confirmar btn-ico-inline" id="btnExportarCsvBackend">${svgIcon('download')} Exportar Reservas CSV</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn-sm btn-confirmar btn-ico-inline" id="btnExportarExcelExec">${svgIcon('excel')} Excel Ejecutivo (.xlsx)</button>
+              <button type="button" class="btn-sm btn-eliminar btn-ico-inline" id="btnExportarCsvBackend">${svgIcon('download')} CSV</button>
+            </div>
           </div>
           ${pisosHtml}
         </div>
@@ -77,6 +81,7 @@ export async function renderDashboardEjecutivo() {
       </div>
     `;
 
+    document.getElementById('btnExportarExcelExec')?.addEventListener('click', e => exportarReporteExcelProfesional(e.currentTarget));
     document.getElementById('btnExportarCsvBackend')?.addEventListener('click', descargarReservasCsvSeguro);
   } catch (e) {
     if (e.message === '401') return;
