@@ -6,7 +6,7 @@ import { TARIFAS, habitacionesActuales, getHabitacionesLocalAdmin, setHabitacion
 import { createFloorPlanController } from './floorPlanView.js';
 import { renderQrScanner, detenerCamaraQr } from './qrScannerView.js';
 import { renderDashboardEjecutivo, renderSeguridadAdmin } from './adminSecurityView.js';
-import { mostrarPaseEnVisor } from './bookingModal.js';
+import { mostrarPaseEnVisor, cerrarModalPase } from './bookingModal.js';
 import { exportarReporteExcelProfesional } from '../services/excelReportService.js';
 
 let reservasCacheAdmin = [];
@@ -34,6 +34,9 @@ export function abrirAdmin() {
 
 export function cerrarAdmin() {
   detenerCamaraQr();
+  cerrarModalVoucher();
+  cerrarLightboxVoucher();
+  cerrarModalPase();
   volverAlLogin();
   document.getElementById('adminLogin')?.classList.remove('abierto');
   document.getElementById('adminDash')?.classList.remove('abierto');

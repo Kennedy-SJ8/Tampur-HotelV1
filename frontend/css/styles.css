@@ -3618,7 +3618,11 @@ body.tema-oscuro .mon-pill.activo {
   color: #ffffff;
 }
 
-/* Modal amplio de verificación de comprobante (2 columnas) */
+/* Modal amplio de verificación de comprobante (2 columnas) — siempre por encima de #adminDash (z-index: 90) */
+#modalVoucherAdmin,
+#modalPaseQr {
+  z-index: 140;
+}
 .modal .caja.caja-voucher-wide {
   width: min(980px, 96vw);
   max-height: 92vh;
