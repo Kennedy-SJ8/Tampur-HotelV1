@@ -8,11 +8,70 @@ let qrScannerInst = null;
 let qrCamaraActiva = false;
 let qrCamaraIniciando = false;
 let qrEscaneoEnCurso = false;
+let qrPopupAbierto = false;
 let qrUltimoTexto = '';
 let qrUltimoTs = 0;
 let qrFallosLectura = 0;
 let qrHistorialCache = [];
 const MAX_INTENTOS_CAMARA = 3; // 1 intento inicial + 2 reintentos
+
+function cerrarPopupQr() {
+  qrPopupAbierto = false;
+  document.getElementById('qrResultPopup')?.remove();
+}
+
+function mostrarPopupQr({ tipo = 'ok', badge = '', titulo = '', mensaje = '', monto = null, reserva = null, textoPrimario = '', onPrimario = null, textoCerrar = 'Cerrar' }) {
+  cerrarPopupQr();
+  qrPopupAbierto = true;
+  const overlay = document.createElement('div');
+  overlay.id = 'qrResultPopup';
+  overlay.className = 'qr-result-overlay';
+
+  const icoName = tipo === 'ok' ? 'checkCircle' : (tipo === 'warn' ? 'alert' : 'ban');
+  const montoHtml = monto !== null
+    ? `<div class="va-amount-banner" style="margin:12px 0;text-align:center;">
+         <span>Cobrar en efectivo en recepción</span>
+         <b>S/ ${Number(monto).toFixed(2)}</b>
+       </div>`
+    : '';
+  const resHtml = reserva
+    ? `<div class="qr-pop-meta">
+         <div><span>Huésped</span><b>${escapeHtml(reserva.nombre || '—')}</b></div>
+         <div><span>Reserva</span><b>${escapeHtml(reserva.codigo || '—')}</b></div>
+         <div><span>Habitación</span><b>${escapeHtml(reserva.numeroHabitacion ? '#' + reserva.numeroHabitacion : 'Por asignar')} · ${escapeHtml(reserva.tipoHabitacion || '')}</b></div>
+         <div><span>Documento</span><b>${escapeHtml((reserva.tipoDocumento || 'DNI') + ': ' + (reserva.dni || '—'))}</b></div>
+       </div>`
+    : '';
+
+  overlay.innerHTML = `
+    <div class="qr-result-sheet qr-pop-${escapeHtml(tipo)}" role="dialog" aria-modal="true">
+      <div class="qr-pop-icon ${escapeHtml(tipo)}">${svgIcon(icoName, 'ui-ico-lg')}</div>
+      ${badge ? `<span class="qr-pop-badge ${escapeHtml(tipo)}">${escapeHtml(badge)}</span>` : ''}
+      <h3>${escapeHtml(titulo)}</h3>
+      ${mensaje ? `<p class="qr-pop-msg">${escapeHtml(mensaje)}</p>` : ''}
+      ${montoHtml}
+      ${resHtml}
+      <div class="qr-pop-actions">
+        ${textoPrimario ? `<button type="button" class="btn btn-primario btn-ico-inline" id="btnQrPopPrimario" style="width:100%;">${svgIcon('check')} ${escapeHtml(textoPrimario)}</button>` : ''}
+        <button type="button" class="${textoPrimario ? 'btn-sm btn-eliminar' : 'btn btn-primario'}" id="btnQrPopCerrar" style="width:100%;padding:12px 16px;">${escapeHtml(textoCerrar)}</button>
+      </div>
+    </div>
+  `;
+
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) cerrarPopupQr();
+  });
+  document.body.appendChild(overlay);
+  requestAnimationFrame(() => overlay.classList.add('visible'));
+
+  document.getElementById('btnQrPopCerrar')?.addEventListener('click', cerrarPopupQr);
+  if (textoPrimario && typeof onPrimario === 'function') {
+    document.getElementById('btnQrPopPrimario')?.addEventListener('click', () => {
+      cerrarPopupQr();
+      onPrimario();
+    });
+  }
+}
 
 function actualizarBotonesCamara() {
   const btnStart = document.getElementById('btnQrCamStart');
@@ -60,6 +119,7 @@ function cambiarASoloManual(motivo) {
 }
 
 export async function detenerCamaraQr() {
+  cerrarPopupQr();
   if (qrScannerInst && qrCamaraActiva) {
     try {
       await qrScannerInst.stop();
@@ -117,7 +177,7 @@ export async function iniciarCamaraQr() {
         { fps: 10, qrbox: { width: 240, height: 240 } },
         decodedText => {
           const ahora = Date.now();
-          if (qrEscaneoEnCurso) return;
+          if (qrEscaneoEnCurso || qrPopupAbierto) return;
           if (decodedText === qrUltimoTexto && ahora - qrUltimoTs < 5000) return;
           qrUltimoTexto = decodedText;
           qrUltimoTs = ahora;
@@ -178,6 +238,8 @@ export async function renderQrScanner() {
           </div>
         </div>
 
+        <div id="qrScanFeedback" style="margin-bottom:14px;"></div>
+
         <div class="qr-manual-box">
           <label for="qrManualInput">Lector USB o ingreso manual (Código TMP-XXXXXX o Token QR)</label>
           <div class="qr-manual-row">
@@ -191,8 +253,6 @@ export async function renderQrScanner() {
           </div>
           <input type="text" id="qrObservacionInput" placeholder="Observación opcional (ej. entrega de llave, late check-out...)" class="qr-obs-input">
         </div>
-
-        <div id="qrScanFeedback"></div>
       </div>
 
       <div class="qr-panel-card">
@@ -389,6 +449,18 @@ async function prevalidarQrBackend(codigoQr, metodoEscaneo) {
     qrFallosLectura = 0;
     const r = data.reserva;
     reproducirBeep(data.valida);
+    const accionTxt = data.siguienteAccion === 'CHECK_IN' ? 'CHECK-IN' : 'CHECK-OUT';
+    mostrarPopupQr({
+      tipo: data.bloqueado ? 'err' : (data.aviso ? 'warn' : 'ok'),
+      badge: data.bloqueado ? 'Acceso bloqueado' : `Listo para ${accionTxt}`,
+      titulo: data.bloqueado ? 'Pase QR bloqueado' : 'QR reconocido correctamente',
+      mensaje: data.motivoBloqueo || data.aviso || `Confirme el ${accionTxt} para registrar el movimiento.`,
+      monto: (r.metodoPago === 'efectivo' && r.estado === 'Pendiente' && !data.bloqueado) ? Number(r.total || 0) : null,
+      reserva: r,
+      textoPrimario: !data.bloqueado ? `Confirmar ${accionTxt}` : '',
+      onPrimario: !data.bloqueado ? () => ejecutarEscaneoQrBackend(codigoQr, data.siguienteAccion, metodoEscaneo, true) : null,
+      textoCerrar: data.bloqueado ? 'Entendido' : 'Cancelar'
+    });
     fb.innerHTML = `
       <div class="qr-preview-card ${data.bloqueado ? 'blocked' : ''}">
         <div class="qr-preview-top">
@@ -399,7 +471,7 @@ async function prevalidarQrBackend(codigoQr, metodoEscaneo) {
         <p>Fechas: ${escapeHtml(r.fechaEntrada)} → ${escapeHtml(r.fechaSalida)} · Estado reserva: <b>${escapeHtml(r.estado)}</b></p>
         ${data.aviso ? `<div class="qr-alert warn">${escapeHtml(data.aviso)}</div>` : ''}
         ${data.motivoBloqueo ? `<div class="qr-alert err">${escapeHtml(data.motivoBloqueo)}</div>` : ''}
-        ${!data.bloqueado ? `<div style="margin-top:12px;"><button type="button" class="btn btn-primario" id="btnConfirmPreviewScan">Confirmar ${data.siguienteAccion === 'CHECK_IN' ? 'CHECK-IN' : 'CHECK-OUT'}</button></div>` : ''}
+        ${!data.bloqueado ? `<div style="margin-top:12px;"><button type="button" class="btn btn-primario" id="btnConfirmPreviewScan">Confirmar ${accionTxt}</button></div>` : ''}
       </div>
     `;
     document.getElementById('btnConfirmPreviewScan')?.addEventListener('click', () => {
@@ -432,27 +504,49 @@ export async function ejecutarEscaneoQrBackend(codigoQr, accion, metodoEscaneo, 
 
     if (res.status === 409 && data.requiereConfirmacion) {
       reproducirBeep(false);
-      if (fb) {
-        if (data.requiereCobroEfectivo) {
-          const montoFmt = Number(data.montoCobrar || data.reserva?.total || 0).toFixed(2);
+      if (data.requiereCobroEfectivo) {
+        const montoNum = Number(data.montoCobrar || data.reserva?.total || 0);
+        const montoFmt = montoNum.toFixed(2);
+        mostrarPopupQr({
+          tipo: 'warn',
+          badge: 'QR Escaneado · Cobro Pendiente',
+          titulo: 'Cobro en Efectivo Requerido',
+          mensaje: 'Cobre el monto exacto en recepción antes de entregar la llave y confirmar el Check-in.',
+          monto: montoNum,
+          reserva: data.reserva || null,
+          textoPrimario: `Cobré S/ ${montoFmt} · Confirmar y Hacer Check-in`,
+          onPrimario: () => ejecutarEscaneoQrBackend(codigoQr, 'CHECK_IN', metodoEscaneo, true),
+          textoCerrar: 'Cancelar'
+        });
+        if (fb) {
           fb.innerHTML = `
             <div class="qr-alert warn">
               <b>Cobro en efectivo requerido:</b> ${escapeHtml(data.error)}
               <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
                 <button type="button" class="btn btn-primario btn-ico-inline" id="btnForceCobroCheckin">${svgIcon('check')} Cobré S/ ${montoFmt} · Confirmar y Hacer Check-in</button>
               </div>
-            </div>
-          `;
+            </div>`;
           document.getElementById('btnForceCobroCheckin')?.addEventListener('click', () => {
             ejecutarEscaneoQrBackend(codigoQr, 'CHECK_IN', metodoEscaneo, true);
           });
-        } else {
+        }
+      } else {
+        mostrarPopupQr({
+          tipo: 'warn',
+          badge: 'Confirmar Check-out',
+          titulo: 'Check-in muy reciente',
+          mensaje: data.error || 'Confirme si realmente desea registrar el Check-out ahora.',
+          reserva: data.reserva || null,
+          textoPrimario: 'Sí, confirmar Check-out ahora',
+          onPrimario: () => ejecutarEscaneoQrBackend(codigoQr, 'CHECK_OUT', metodoEscaneo, true),
+          textoCerrar: 'Cancelar'
+        });
+        if (fb) {
           fb.innerHTML = `
             <div class="qr-alert warn">
               <b>Atención:</b> ${escapeHtml(data.error)}
               <div style="margin-top:10px;"><button type="button" class="btn-sm btn-cancelar" id="btnForceCheckoutQr">Sí, confirmar Check-out ahora</button></div>
-            </div>
-          `;
+            </div>`;
           document.getElementById('btnForceCheckoutQr')?.addEventListener('click', () => {
             ejecutarEscaneoQrBackend(codigoQr, 'CHECK_OUT', metodoEscaneo, true);
           });
@@ -474,6 +568,14 @@ export async function ejecutarEscaneoQrBackend(codigoQr, accion, metodoEscaneo, 
         }
         return;
       }
+      mostrarPopupQr({
+        tipo: 'err',
+        badge: 'Operación detenida',
+        titulo: 'No se pudo procesar el QR',
+        mensaje: data.error || 'No se pudo registrar el escaneo.',
+        reserva: data.reserva || null,
+        textoCerrar: 'Entendido'
+      });
       if (fb) fb.innerHTML = `<div class="qr-alert err">${escapeHtml(data.error || 'No se pudo registrar el escaneo.')}</div>`;
       return;
     }
@@ -483,8 +585,17 @@ export async function ejecutarEscaneoQrBackend(codigoQr, accion, metodoEscaneo, 
     showToast(data.mensaje || 'Escaneo registrado.', 'ok');
     const obsInp = document.getElementById('qrObservacionInput');
     if (obsInp) obsInp.value = '';
+    const esCheckIn = data.accionEjecutada === 'CHECK_IN';
+    mostrarPopupQr({
+      tipo: 'ok',
+      badge: esCheckIn ? 'CHECK-IN REGISTRADO' : 'CHECK-OUT COMPLETADO',
+      titulo: '¡QR Escaneado Correctamente!',
+      mensaje: data.mensaje || (esCheckIn ? 'Ingreso registrado y habitación marcada como Ocupada.' : 'Salida registrada y habitación enviada a Limpieza.'),
+      reserva: data.reserva || null,
+      textoCerrar: 'Listo · Escanear siguiente'
+    });
     if (fb) {
-      fb.innerHTML = `<div class="qr-alert ok"><b>${data.accionEjecutada === 'CHECK_IN' ? '✓ CHECK-IN REGISTRADO' : '✔ CHECK-OUT COMPLETADO'}:</b> ${escapeHtml(data.mensaje)}</div>`;
+      fb.innerHTML = `<div class="qr-alert ok"><b>${esCheckIn ? '✓ CHECK-IN REGISTRADO' : '✔ CHECK-OUT COMPLETADO'}:</b> ${escapeHtml(data.mensaje)}</div>`;
     }
     if (data.resumen) pintarResumenQr(data.resumen);
     const resHist = await fetchAdmin(API_RESERVAS + '/api/checkin-out/historial');

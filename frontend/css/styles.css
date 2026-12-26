@@ -4668,3 +4668,106 @@ body.tema-oscuro .kpi-qr-house { border-top-color: #6ee7b7 !important; }
     align-items: stretch;
   }
 }
+
+/* Popup instantáneo de resultado / cobro en efectivo del Escáner QR (visible sin scroll en móvil) */
+.qr-result-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 165;
+  background: rgba(6, 18, 13, 0.72);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.qr-result-overlay.visible {
+  opacity: 1;
+}
+.qr-result-sheet {
+  width: min(440px, 100%);
+  max-height: 90dvh;
+  overflow-y: auto;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 24px;
+  padding: 26px 22px 22px;
+  text-align: center;
+  box-shadow: 0 28px 60px rgba(0, 0, 0, 0.35);
+  transform: translateY(12px) scale(0.97);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.qr-result-overlay.visible .qr-result-sheet {
+  transform: none;
+}
+.qr-pop-icon {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 12px;
+}
+.qr-pop-icon.ok { background: rgba(16, 185, 129, 0.16); color: #059669; }
+.qr-pop-icon.warn { background: rgba(245, 158, 11, 0.18); color: #d97706; }
+.qr-pop-icon.err { background: rgba(225, 29, 72, 0.16); color: #e11d48; }
+.qr-pop-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.qr-pop-badge.ok { background: rgba(16, 185, 129, 0.15); color: #047857; }
+.qr-pop-badge.warn { background: rgba(245, 158, 11, 0.18); color: #b45309; }
+.qr-pop-badge.err { background: rgba(225, 29, 72, 0.14); color: #be123c; }
+body.tema-oscuro .qr-pop-badge.ok { color: #6ee7b7; }
+body.tema-oscuro .qr-pop-badge.warn { color: #fcd34d; }
+body.tema-oscuro .qr-pop-badge.err { color: #fda4af; }
+.qr-result-sheet h3 {
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: var(--text-main);
+  margin-bottom: 6px;
+}
+.qr-pop-msg {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+  margin-bottom: 12px;
+}
+.qr-pop-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  text-align: left;
+  margin: 12px 0 16px;
+}
+.qr-pop-meta > div {
+  background: var(--bg-surface);
+  border-radius: 12px;
+  padding: 9px 12px;
+}
+.qr-pop-meta span {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.qr-pop-meta b {
+  font-size: 0.84rem;
+  color: var(--text-main);
+  word-break: break-word;
+}
+.qr-pop-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
