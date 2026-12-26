@@ -326,7 +326,7 @@ async function renderReservas() {
           : `<span class="badge-pago efectivo">${escapeHtml(tSafe('mon_badge_efectivo') || 'Efectivo')}</span>`;
       const hoyBadge = r.checkinHoy ? `<span class="badge-hoy checkin">${escapeHtml(tSafe('mon_checkin_hoy'))}</span>`
         : r.checkoutHoy ? `<span class="badge-hoy checkout">${escapeHtml(tSafe('mon_checkout_hoy'))}</span>` : '';
-      const verifBadge = r.documentoVerificado ? `<span class="badge-verif" title="Verificado con Decolecta">${svgIcon('check')} ${escapeHtml(r.tipoDocumento || 'DNI')}</span>` : '';
+      const verifBadge = r.documentoVerificado ? `<span class="badge-verif" title="Identidad verificada (RENIEC / SUNAT)">${svgIcon('check')} ${escapeHtml(r.tipoDocumento || 'DNI')}</span>` : '';
       const rowCls = `row-${(r.estado || 'pendiente').toLowerCase()}`;
       const nochesNum = Number(r.noches || 0);
 
@@ -508,7 +508,7 @@ async function abrirModalVoucherAdmin(codigo, modoCancelar = false) {
   if (!m || !cont) return;
   if (tit) tit.textContent = `Comprobante · ${codigo}`;
   if (chip) { chip.textContent = 'Cargando...'; chip.className = 'estado Pendiente'; }
-  cont.innerHTML = '<div class="qr-alert info">Cargando comprobante desde Supabase...</div>';
+  cont.innerHTML = '<div class="qr-alert info">Cargando comprobante...</div>';
   m.classList.add('abierto');
 
   const rol = getRolActual();

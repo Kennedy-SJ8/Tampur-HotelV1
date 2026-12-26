@@ -637,7 +637,7 @@
         <label id="lblDocNumero" for="rDni" data-i18n="reserva_dni">Número de DNI</label>
         <div class="doc-search-wrap">
           <input type="text" id="rDni" placeholder="8 dígitos (ej. 46027897)" maxlength="15" autocomplete="off">
-          <button type="button" class="btn-doc-buscar" id="btnBuscarDoc" onclick="consultarDecolectaReserva()" title="Verificar con Decolecta (RENIEC / SUNAT)">
+          <button type="button" class="btn-doc-buscar" id="btnBuscarDoc" onclick="consultarDecolectaReserva()" title="Verificar identidad (RENIEC / SUNAT)">
             <span class="doc-btn-txt" data-i18n="reserva_buscar_doc">Buscar</span>
           </button>
         </div>
@@ -905,7 +905,7 @@
     <aside>
       <div class="titulo">
         <img class="marca" src="assets/img/logo-sin-fondo.png" alt="Hotel Támpur" height="38">
-        <span><b>Hotel Támpur</b><small id="adminRoleBadge">Backoffice</small></span>
+        <span><b>Hotel Támpur</b><small id="adminRoleBadge">Administración</small></span>
       </div>
       <button data-tab="dashboard" class="activo" onclick="cambiarTab('dashboard')"><svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Dashboard</span></button>
       <button data-tab="qr" onclick="cambiarTab('qr')"><svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM19 14h2v2h-2zM14 19h2v2h-2zM18 18h3v3h-3z"/></svg><span data-i18n="admin_nav_qr">Check-in / Out QR</span></button>

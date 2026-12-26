@@ -4454,3 +4454,186 @@ body.tema-oscuro .arch-limp.locked {
 body.tema-oscuro .admin-reset-info {
   color: #a7f3d0;
 }
+
+/* =========================================================================
+   ALINEACIÓN Y JUSTIFICACIÓN RESPONSIVA CON CSS GRID (PANEL ADMIN + BLOQUES)
+   ========================================================================= */
+
+/* Bordes superiores limpios en KPIs (reemplaza borde izquierdo curvo en esquinas redondeadas) */
+.kpi {
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--sombra-suave);
+  overflow: hidden;
+}
+.kpi-qr-in,
+.kpi-qr-out,
+.kpi-qr-house {
+  border-left: 1px solid var(--border-subtle) !important;
+}
+.kpi-qr-in { border-top: 3px solid #10b981 !important; }
+.kpi-qr-out { border-top: 3px solid #3b82f6 !important; }
+.kpi-qr-house { border-top: 3px solid #092c20 !important; }
+body.tema-oscuro .kpi-qr-house { border-top-color: #6ee7b7 !important; }
+
+.tarjetas-kpi {
+  align-items: stretch;
+}
+
+.panel-export-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Menú administrativo perfectamente alineado en CSS Grid (3 cols tablet / 2 cols móvil) */
+@media (max-width: 1024px) {
+  .admin-shell aside {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    padding: 12px 14px !important;
+    align-items: stretch !important;
+    justify-content: stretch !important;
+  }
+  .admin-shell aside button {
+    width: 100% !important;
+    min-width: 0 !important;
+    justify-content: flex-start !important;
+    padding: 10px 12px !important;
+    border-radius: 12px !important;
+    background: var(--bg-base) !important;
+    border: 1px solid var(--border-subtle) !important;
+    font-size: 0.8rem !important;
+    gap: 8px !important;
+    text-align: left !important;
+  }
+  .admin-shell aside button span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .admin-shell aside button .admin-icon {
+    flex: none;
+    width: 17px;
+    height: 17px;
+  }
+  .admin-shell aside button.activo {
+    background: var(--cobre-soft) !important;
+    border-color: rgba(5, 150, 105, 0.38) !important;
+    color: var(--cobre) !important;
+    font-weight: 700 !important;
+  }
+  .admin-shell aside button.salir {
+    background: rgba(225, 29, 72, 0.06) !important;
+    border-color: rgba(225, 29, 72, 0.22) !important;
+    color: #e11d48 !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .admin-shell aside {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+    padding: 10px 12px !important;
+  }
+  .admin-shell aside button {
+    padding: 9px 10px !important;
+    font-size: 0.77rem !important;
+    gap: 7px !important;
+  }
+  .admin-shell main {
+    padding: 16px 12px 32px !important;
+  }
+  #dashTitulo {
+    font-size: 1.28rem !important;
+    margin-bottom: 14px !important;
+  }
+
+  /* KPIs simétricos de 2 columnas con alturas uniformes */
+  .tarjetas-kpi {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    margin-bottom: 16px !important;
+  }
+  .kpi {
+    padding: 14px 13px !important;
+    border-radius: 16px !important;
+    justify-content: space-between;
+  }
+  .kpi .num {
+    font-size: 1.32rem !important;
+    line-height: 1.2;
+  }
+  .kpi .lbl {
+    font-size: 0.76rem !important;
+    line-height: 1.35;
+  }
+
+  /* Acciones y píldoras justificadas en grilla simétrica */
+  .panel-export-actions {
+    display: grid !important;
+    grid-template-columns: 1.45fr 0.75fr !important;
+    gap: 8px !important;
+    width: 100%;
+  }
+  .panel-export-actions button {
+    width: 100%;
+    padding: 9px 10px;
+  }
+  .mon-pill-group {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+    width: 100%;
+  }
+  .mon-pill {
+    width: 100%;
+    text-align: center;
+    padding: 8px 10px;
+  }
+  .tabla-responsive-cards tbody td.td-acciones .res-actions-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+    width: 100%;
+  }
+  .tabla-responsive-cards tbody td.td-acciones .res-actions-grid button {
+    width: 100%;
+    padding: 8px 10px;
+  }
+  .cal-floor-pills {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    width: 100%;
+  }
+  .cal-fpill {
+    width: 100%;
+    text-align: center;
+  }
+  .cal-nav-group {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .arch-floor-tabs,
+  .arch-filter-chips {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+    width: 100%;
+  }
+  .arch-tab,
+  .arch-chip,
+  .arch-status-filter {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+  }
+  .limp-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .qr-panel-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

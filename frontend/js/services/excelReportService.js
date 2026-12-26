@@ -484,7 +484,7 @@ export async function construirLibroExcel(ExcelJS, { reservas = [], pagos = [], 
       fallback: metricas.ingresosPendientes, numFmt: CURRENCY_FMT, accent: PALETTE.amberText, bg: PALETTE.amberBg
     },
     {
-      cols: ['H', 'I'], label: 'ADR (TARIFA PROM. / NOCHE)',
+      cols: ['H', 'I'], label: 'TARIFA PROM. / NOCHE',
       formula: reservas.length ? `IFERROR(SUMIF(Reservas!K${resStart}:K${resEnd},"Confirmada",Reservas!I${resStart}:I${resEnd})/SUMIF(Reservas!K${resStart}:K${resEnd},"Confirmada",Reservas!H${resStart}:H${resEnd}),0)` : null,
       fallback: metricas.adr, numFmt: CURRENCY_FMT, accent: PALETTE.forestMid, bg: PALETTE.surface
     },

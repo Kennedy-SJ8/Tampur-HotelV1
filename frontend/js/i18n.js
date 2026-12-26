@@ -67,7 +67,7 @@ const traducciones = {
     footer_copy: '© 2026 Hotel Támpur · San Mateo, Huarochirí, Lima',
     footer_copy2: 'Reservas directas sin intermediarios',
     // Modal reserva
-    reserva_subtitle: 'Complete sus datos para confirmar. Ingrese su DNI o RUC para autocompletar con Decolecta.',
+    reserva_subtitle: 'Complete sus datos para confirmar. Si ingresa DNI o RUC, su nombre se completará automáticamente.',
     reserva_titulo: 'Reservar habitación',
     reserva_nombre: 'Nombre completo / Razón social',
     reserva_dni: 'DNI / RUC / Pasaporte',
@@ -131,7 +131,7 @@ const traducciones = {
     limp_iniciar: 'Iniciar', limp_completar: 'Completar', limp_limpiada: 'Limpiada',
     limp_piso: 'Piso',
     limp_msj_vacio: 'No hay habitaciones pendientes de limpieza para hoy.',
-    limp_msj_local: 'Backend no conectado: guardando en modo local.',
+    limp_msj_local: 'Sin conexión al servidor: guardando temporalmente en este dispositivo.',
     limp_msj_online: 'Haga clic sobre un estado para cambiarlo.'
   },
   EN: {
@@ -198,7 +198,7 @@ const traducciones = {
     footer_copy: '© 2026 Hotel Támpur · San Mateo, Huarochirí, Lima',
     footer_copy2: 'Direct bookings without middlemen',
     // Modal reserva
-    reserva_subtitle: 'Complete your details to confirm. Enter your Peruvian DNI or RUC to auto-fill via Decolecta.',
+    reserva_subtitle: 'Complete your details to confirm. If you enter a Peruvian DNI or RUC, your name will auto-fill.',
     reserva_titulo: 'Book a room',
     reserva_nombre: 'Full name / Company',
     reserva_dni: 'DNI / RUC / Passport',
@@ -262,7 +262,7 @@ const traducciones = {
     limp_iniciar: 'Start', limp_completar: 'Complete', limp_limpiada: 'Cleaned',
     limp_piso: 'Floor',
     limp_msj_vacio: 'No rooms pending cleaning today.',
-    limp_msj_local: 'Backend offline: saving in local mode.',
+    limp_msj_local: 'No server connection: saving temporarily on this device.',
     limp_msj_online: 'Click on a status to change it.'
   }
 };

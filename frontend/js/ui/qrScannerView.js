@@ -64,7 +64,7 @@ export async function iniciarCamaraQr() {
 }
 
 export async function renderQrScanner() {
-  document.getElementById('dashTitulo').textContent = 'Control QR · Check-in y Check-out en Producción';
+  document.getElementById('dashTitulo').textContent = 'Control QR · Check-in y Check-out';
   const cont = document.getElementById('dashContenido');
   cont.innerHTML = `
     <div id="qrKpisWrap" class="tarjetas-kpi">
@@ -111,7 +111,7 @@ export async function renderQrScanner() {
       <div class="qr-panel-card">
         <div class="qr-panel-head">
           <div>
-            <h3>Huéspedes Alojados Ahora (In-House)</h3>
+            <h3>Huéspedes Alojados Ahora</h3>
             <p class="qr-sub">Clientes actualmente dentro del hotel tras escanear Check-in.</p>
           </div>
           <button type="button" class="btn-sm btn-confirmar btn-ico-inline" id="btnQrRefresh">${svgIcon('refresh')} Actualizar</button>
@@ -126,7 +126,7 @@ export async function renderQrScanner() {
           <h3>Bitácora QR · Última Operación Aceptada</h3>
           <p class="qr-sub">Muestra el último Check-in o Check-out aceptado por cada reserva.</p>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <div class="panel-export-actions">
           <button type="button" class="btn-sm btn-confirmar btn-ico-inline" id="btnQrExportExcel">${svgIcon('excel')} Excel (.xlsx)</button>
           <button type="button" class="btn-sm btn-eliminar btn-ico-inline" id="btnQrExportCsv">${svgIcon('download')} CSV</button>
         </div>

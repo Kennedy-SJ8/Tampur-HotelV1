@@ -7,9 +7,9 @@ import { validarCorreo } from '../core/validators.js';
 import { exportarReporteExcelProfesional } from '../services/excelReportService.js';
 
 export async function renderDashboardEjecutivo() {
-  document.getElementById('dashTitulo').textContent = 'Dashboard Ejecutivo · Analítica Hotelera';
+  document.getElementById('dashTitulo').textContent = 'Panel General del Hotel';
   const cont = document.getElementById('dashContenido');
-  cont.innerHTML = '<div class="tarjetas-kpi"><div class="kpi"><div class="num">...</div><div class="lbl">Cargando indicadores</div></div></div>';
+  cont.innerHTML = '<div class="tarjetas-kpi"><div class="kpi"><div class="num">...</div><div class="lbl">Cargando resumen</div></div></div>';
 
   try {
     const res = await fetchAdmin(API_BACKOFFICE + '/api/admin/dashboard');
@@ -47,8 +47,8 @@ export async function renderDashboardEjecutivo() {
     cont.innerHTML = `
       <div class="tarjetas-kpi">
         <div class="kpi kpi-qr-in"><div class="num">${Number(d.ocupacionPct || 0)}%</div><div class="lbl">Ocupación Actual (${Number(d.habitacionesOcupadas || 0)}/${Number(d.totalHabitaciones || 20)})</div></div>
-        <div class="kpi kpi-qr-out"><div class="num">S/ ${Number(d.adr || 0).toLocaleString('en-US')}</div><div class="lbl">ADR (Tarifa Prom. Diaria)</div></div>
-        <div class="kpi kpi-qr-house"><div class="num">S/ ${Number(d.revpar || 0).toLocaleString('en-US')}</div><div class="lbl">RevPAR (Ingreso / Hab.)</div></div>
+        <div class="kpi kpi-qr-out"><div class="num">S/ ${Number(d.adr || 0).toLocaleString('en-US')}</div><div class="lbl">Tarifa Promedio / Noche</div></div>
+        <div class="kpi kpi-qr-house"><div class="num">S/ ${Number(d.revpar || 0).toLocaleString('en-US')}</div><div class="lbl">Ingreso por Habitación</div></div>
         <div class="kpi"><div class="num">S/ ${Number(d.ingresosConfirmados || 0).toLocaleString('en-US')}</div><div class="lbl">Ingresos Confirmados</div></div>
         <div class="kpi"><div class="num">${Number(d.alojadosAhora || 0)} <small>(${Number(d.personasAhora || 0)} pers.)</small></div><div class="lbl">En Hotel Hoy (QR)</div></div>
         <div class="kpi"><div class="num">${Number(d.checkinsQrHoy || 0)} / ${Number(d.checkoutsQrHoy || 0)}</div><div class="lbl">Check-in / Out QR Hoy</div></div>
@@ -59,9 +59,9 @@ export async function renderDashboardEjecutivo() {
           <div class="qr-panel-head">
             <div>
               <h3>Ocupación en Vivo por Piso</h3>
-              <p class="qr-sub">Distribución real de las 20 habitaciones (Pisos 1–4).</p>
+              <p class="qr-sub">Distribución actual de las 20 habitaciones (Pisos 1–4).</p>
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <div class="panel-export-actions">
               <button type="button" class="btn-sm btn-confirmar btn-ico-inline" id="btnExportarExcelExec">${svgIcon('excel')} Excel Ejecutivo (.xlsx)</button>
               <button type="button" class="btn-sm btn-eliminar btn-ico-inline" id="btnExportarCsvBackend">${svgIcon('download')} CSV</button>
             </div>
@@ -86,7 +86,7 @@ export async function renderDashboardEjecutivo() {
     document.getElementById('btnExportarCsvBackend')?.addEventListener('click', descargarReservasCsvSeguro);
   } catch (e) {
     if (e.message === '401') return;
-    cont.innerHTML = '<div class="qr-alert warn">No se pudo cargar el dashboard ejecutivo desde el backend.</div>';
+    cont.innerHTML = '<div class="qr-alert warn">No se pudo cargar el resumen en este momento.</div>';
   }
 }
 
@@ -100,7 +100,7 @@ async function descargarReservasCsvSeguro() {
     link.href = URL.createObjectURL(blob);
     link.download = `HotelTampur-Reservas-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
-    showToast('Reporte CSV descargado con protección anti-inyección.', 'ok');
+    showToast('Reporte CSV descargado correctamente.', 'ok');
   } catch (e) {
     if (e.message !== '401') showToast('No se pudo exportar el CSV.', 'err');
   }
@@ -109,7 +109,7 @@ async function descargarReservasCsvSeguro() {
 export async function renderSeguridadAdmin() {
   const perfil = getAdminProfile() || { usuario: 'admin', nombre: 'Administrador', rol: 'SUPERADMIN' };
   const esSuper = perfil.rol === 'SUPERADMIN';
-  document.getElementById('dashTitulo').textContent = 'Seguridad · Spring Security 6, Usuarios RBAC y Auditoría';
+  document.getElementById('dashTitulo').textContent = 'Usuarios, Roles y Seguridad';
   const cont = document.getElementById('dashContenido');
 
   cont.innerHTML = `
@@ -117,11 +117,11 @@ export async function renderSeguridadAdmin() {
       <div class="qr-panel-card">
         <div class="qr-panel-head">
           <div>
-            <h3>Mi Sesión JWT</h3>
-            <p class="qr-sub">Usuario: <b>${escapeHtml(perfil.usuario)}</b> · Rol: <span class="badge-estadia in">${escapeHtml(perfil.rol)}</span></p>
+            <h3>Mi Cuenta</h3>
+            <p class="qr-sub">Usuario: <b>${escapeHtml(perfil.usuario)}</b> · Perfil: <span class="badge-estadia in">${escapeHtml(perfil.rol)}</span></p>
           </div>
         </div>
-        <h4 style="font-size:.95rem;margin-bottom:10px;">Cambiar mi contraseña (BCrypt)</h4>
+        <h4 style="font-size:.95rem;margin-bottom:10px;">Cambiar mi contraseña</h4>
         <div class="campo-form"><label>Contraseña actual</label><input type="password" id="secClaveActual" placeholder="••••••••"></div>
         <div class="campo-form"><label>Nueva contraseña (mín. 8 caracteres)</label><input type="password" id="secClaveNueva" placeholder="Mínimo 8 caracteres"></div>
         <button type="button" class="btn btn-primario" id="btnCambiarMiClave">Actualizar contraseña</button>
@@ -136,18 +136,18 @@ export async function renderSeguridadAdmin() {
       <div class="qr-panel-card">
         <div class="qr-panel-head">
           <div>
-            <h3>Crear Operador del Hotel (RBAC)</h3>
+            <h3>Crear Usuario del Personal</h3>
             <p class="qr-sub">Cree cuentas individuales con correo para recuperar contraseña.</p>
           </div>
         </div>
         <div class="fila">
           <div class="campo-form"><label>Usuario</label><input type="text" id="newUsrUser" placeholder="recepcion1"></div>
-          <div class="campo-form"><label>Rol (Responsabilidad)</label>
+          <div class="campo-form"><label>Perfil (Responsabilidad)</label>
             <select id="newUsrRol">
               <option value="RECEPCION">RECEPCION — QR, Reservas, Calendario y Plano</option>
-              <option value="CAJA">CAJA — Dashboard ADR/RevPAR, Caja y CSV</option>
+              <option value="CAJA">CAJA — Resumen, Caja y Reportes</option>
               <option value="HOUSEKEEPING">HOUSEKEEPING — Limpieza y Estado de Habitaciones</option>
-              <option value="SUPERADMIN">SUPERADMIN — Control Total y Auditoría</option>
+              <option value="SUPERADMIN">SUPERADMIN — Control Total</option>
             </select>
           </div>
         </div>
@@ -156,27 +156,27 @@ export async function renderSeguridadAdmin() {
           <div class="campo-form"><label>Correo electrónico (recuperación)</label><input type="email" id="newUsrCorreo" placeholder="maria@hoteltampur.com"></div>
         </div>
         <div class="campo-form"><label>Contraseña inicial (mín. 8 caracteres)</label><input type="password" id="newUsrClave" placeholder="Mínimo 8 caracteres"></div>
-        <button type="button" class="btn btn-primario" id="btnCrearOperador">Crear operador</button>
+        <button type="button" class="btn btn-primario" id="btnCrearOperador">Crear usuario</button>
       </div>` : ''}
     </div>
 
     <div class="qr-panel-card" style="margin-top:20px;">
       <div class="qr-panel-head">
         <div>
-          <h3>Matriz de Responsabilidades por Rol (RBAC)</h3>
-          <p class="qr-sub">Permisos delegados y aplicados estrictamente por Spring Security 6 en el backend.</p>
+          <h3>Permisos por Perfil de Usuario</h3>
+          <p class="qr-sub">Control de lo que puede ver y gestionar cada miembro del equipo del hotel.</p>
         </div>
       </div>
       <div class="tabla-wrap">
         <table class="tabla tabla-responsive-cards">
           <thead>
-            <tr><th>Rol</th><th>Dashboard &amp; Caja</th><th>Check-in/Out QR</th><th>Reservas</th><th>Calendario &amp; Plano</th><th>Limpieza</th><th>Tarifas / Usuarios / Auditoría</th></tr>
+            <tr><th>Perfil</th><th>Resumen &amp; Caja</th><th>Check-in/Out QR</th><th>Reservas</th><th>Calendario &amp; Plano</th><th>Limpieza</th><th>Tarifas / Equipo</th></tr>
           </thead>
           <tbody>
-            <tr><td data-label="Rol"><span class="badge-estadia in">SUPERADMIN</span></td><td data-label="Dashboard & Caja">Total + CSV</td><td data-label="Check-in/Out QR">Total</td><td data-label="Reservas">Total + Eliminar</td><td data-label="Calendario & Plano">Total</td><td data-label="Limpieza">Total</td><td data-label="Tarifas / Usuarios"><b>Control Total</b></td></tr>
-            <tr><td data-label="Rol"><span class="badge-estadia out">RECEPCION</span></td><td data-label="Dashboard & Caja">—</td><td data-label="Check-in/Out QR">Escanear In/Out</td><td data-label="Reservas">Confirmar / Cancelar / Hab.</td><td data-label="Calendario & Plano">Total</td><td data-label="Limpieza">Supervisión</td><td data-label="Tarifas / Usuarios">Solo mi contraseña</td></tr>
-            <tr><td data-label="Rol"><span class="badge-estadia pend">CAJA</span></td><td data-label="Dashboard & Caja">Total + CSV</td><td data-label="Check-in/Out QR">—</td><td data-label="Reservas">Solo lectura</td><td data-label="Calendario & Plano">—</td><td data-label="Limpieza">—</td><td data-label="Tarifas / Usuarios">Solo mi contraseña</td></tr>
-            <tr><td data-label="Rol"><span class="chip-metodo">HOUSEKEEPING</span></td><td data-label="Dashboard & Caja">—</td><td data-label="Check-in/Out QR">—</td><td data-label="Reservas">—</td><td data-label="Calendario & Plano">Solo Plano</td><td data-label="Limpieza">Iniciar / Completar</td><td data-label="Tarifas / Usuarios">Solo mi contraseña</td></tr>
+            <tr><td data-label="Perfil"><span class="badge-estadia in">SUPERADMIN</span></td><td data-label="Resumen & Caja">Total + Excel</td><td data-label="Check-in/Out QR">Total</td><td data-label="Reservas">Total + Eliminar</td><td data-label="Calendario & Plano">Total</td><td data-label="Limpieza">Total</td><td data-label="Tarifas / Equipo"><b>Control Total</b></td></tr>
+            <tr><td data-label="Perfil"><span class="badge-estadia out">RECEPCION</span></td><td data-label="Resumen & Caja">—</td><td data-label="Check-in/Out QR">Escanear In/Out</td><td data-label="Reservas">Confirmar / Cancelar / Hab.</td><td data-label="Calendario & Plano">Total</td><td data-label="Limpieza">Supervisión</td><td data-label="Tarifas / Equipo">Solo mi cuenta</td></tr>
+            <tr><td data-label="Perfil"><span class="badge-estadia pend">CAJA</span></td><td data-label="Resumen & Caja">Total + Excel</td><td data-label="Check-in/Out QR">—</td><td data-label="Reservas">Solo lectura</td><td data-label="Calendario & Plano">—</td><td data-label="Limpieza">—</td><td data-label="Tarifas / Equipo">Solo mi cuenta</td></tr>
+            <tr><td data-label="Perfil"><span class="chip-metodo">HOUSEKEEPING</span></td><td data-label="Resumen & Caja">—</td><td data-label="Check-in/Out QR">—</td><td data-label="Reservas">—</td><td data-label="Calendario & Plano">Solo Plano</td><td data-label="Limpieza">Iniciar / Completar</td><td data-label="Tarifas / Equipo">Solo mi cuenta</td></tr>
           </tbody>
         </table>
       </div>
@@ -184,13 +184,13 @@ export async function renderSeguridadAdmin() {
 
     ${esSuper ? `
     <div class="qr-panel-card" style="margin-top:20px;">
-      <div class="qr-panel-head"><div><h3>Operadores Registrados</h3><p class="qr-sub">Gestión de accesos activos con contraseñas BCrypt.</p></div></div>
+      <div class="qr-panel-head"><div><h3>Equipo Registrado</h3><p class="qr-sub">Administre los accesos activos y correos de recuperación del personal.</p></div></div>
       <div id="secUsuariosTable">Cargando usuarios...</div>
     </div>
 
     <div class="qr-panel-card" style="margin-top:20px;">
-      <div class="qr-panel-head"><div><h3>Bitácora de Operaciones Aceptadas</h3><p class="qr-sub">Conserva únicamente la última operación aceptada por cada recurso (sin ruido ni intentos fallidos).</p></div></div>
-      <div id="secAuditTable">Cargando bitácora...</div>
+      <div class="qr-panel-head"><div><h3>Historial de Movimientos</h3><p class="qr-sub">Muestra la última operación realizada en cada reserva, habitación o cuenta.</p></div></div>
+      <div id="secAuditTable">Cargando historial...</div>
     </div>` : ''}
   `;
 
@@ -218,7 +218,7 @@ export async function renderSeguridadAdmin() {
       if (!res.ok) { showToast(data.error || 'No se pudo actualizar la clave.', 'err'); return; }
       document.getElementById('secClaveActual').value = '';
       document.getElementById('secClaveNueva').value = '';
-      showToast('Contraseña actualizada con BCrypt.', 'ok');
+      showToast('Contraseña actualizada correctamente.', 'ok');
     } catch (e) {}
   });
 

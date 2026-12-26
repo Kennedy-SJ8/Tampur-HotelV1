@@ -211,7 +211,7 @@ export async function consultarDecolectaReserva(silencioso = false) {
 
   decolectaEnCurso = true;
   if (btn) { btn.disabled = true; btn.innerHTML = '<span class="doc-spinner"></span>'; }
-  setDocStatus('Consultando Decolecta...', 'loading');
+  setDocStatus('Verificando documento...', 'loading');
 
   try {
     const data = await consultarDecolectaApi(soloDigitos);

@@ -214,7 +214,7 @@ export function createFloorPlanController({ containerId, mode = 'public', onSele
         ${tipoChipsHtml}
       </div>
       <div class="arch-blueprints-stack">${blueprintsHtml}</div>
-      ${mode === 'admin' && !state.desdeServidor ? '<p style="color:#d97706;margin-top:12px;font-size:.84rem">Modo local: backend sin conexión (cambios guardados localmente).</p>' : ''}
+      ${mode === 'admin' && !state.desdeServidor ? '<p style="color:#d97706;margin-top:12px;font-size:.84rem">Sin conexión al servidor: cambios guardados temporalmente en este dispositivo.</p>' : ''}
     `;
 
     // Delegación limpia de eventos
