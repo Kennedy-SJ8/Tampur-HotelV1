@@ -113,6 +113,7 @@ const header = document.getElementById('header');
 const navEl = document.getElementById('nav');
 const navBackdrop = document.getElementById('navBackdrop');
 function setNavAbierto(abrir) {
+  header?.classList.toggle('nav-open', abrir);
   navEl?.classList.toggle('abierto', abrir);
   navBackdrop?.classList.toggle('abierto', abrir);
   document.body.style.overflow = abrir ? 'hidden' : '';

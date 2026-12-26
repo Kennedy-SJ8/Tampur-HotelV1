@@ -244,6 +244,9 @@ header {
   background: transparent;
   border-bottom: 1px solid transparent;
 }
+header.nav-open {
+  z-index: 78;
+}
 
 header::before {
   content: "";
@@ -281,9 +284,10 @@ body.tema-oscuro header.scrolled::before {
 .nav-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 68;
+  z-index: 70;
   background: rgba(6, 18, 13, 0.56);
   backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.25s ease;
@@ -4982,8 +4986,10 @@ body.tema-oscuro .legal-tab.activo {
   position: fixed;
   left: 20px;
   bottom: 20px;
-  z-index: 75;
+  z-index: 74;
   width: min(470px, calc(100vw - 104px));
+  max-height: calc(100dvh - 36px);
+  overflow-y: auto;
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: 22px;
@@ -5140,8 +5146,9 @@ body.tema-oscuro .cookie-switch i {
   .cookie-banner {
     left: 12px;
     right: 12px;
-    bottom: 84px;
+    bottom: 14px;
     width: auto;
+    max-height: calc(100dvh - 28px);
     padding: 16px;
   }
   .cookie-actions {
