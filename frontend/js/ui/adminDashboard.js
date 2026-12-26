@@ -261,7 +261,7 @@ async function renderReservas() {
           <div class="res-actions-grid">
             ${esBilletera ? `<button class="btn-sm btn-voucher-ver btn-ico-inline" data-ver-voucher="${codSafe}" title="Ver y ampliar comprobante Yape/Plin">${svgIcon('receipt')} Ver Voucher</button>` : ''}
             <button class="btn-sm btn-qr-ver btn-ico-inline" data-ver-qr="${codSafe}">${svgIcon('qr')} QR</button>
-            ${puedeOperar && r.estado !== 'Confirmada' ? `<button class="btn-sm btn-confirmar btn-ico-inline" data-estado-cod="${codSafe}" data-estado-val="Confirmada">${svgIcon('check')} ${escapeHtml(tSafe('mon_confirmar'))}</button>` : ''}
+            ${puedeOperar && r.estado !== 'Confirmada' ? `<button class="btn-sm btn-confirmar btn-ico-inline" data-estado-cod="${codSafe}" data-estado-val="Confirmada" data-pago-tipo="${escapeHtml(pagoNorm)}" data-monto="${Number(r.total || 0)}">${svgIcon('check')} ${pagoNorm === 'efectivo' ? 'Cobrar Efectivo' : escapeHtml(tSafe('mon_confirmar'))}</button>` : ''}
             ${puedeOperar && r.estado !== 'Cancelada' ? `<button class="btn-sm btn-cancelar btn-ico-inline" data-estado-cod="${codSafe}" data-estado-val="Cancelada">${svgIcon('x')} ${escapeHtml(tSafe('mon_cancelar'))}</button>` : ''}
             ${puedeEliminar ? `<button class="btn-sm btn-eliminar btn-ico-inline" data-del-cod="${codSafe}">${svgIcon('trash')} ${escapeHtml(tSafe('mon_eliminar'))}</button>` : ''}
           </div>
@@ -324,7 +324,7 @@ async function renderReservas() {
     }));
     cont.querySelectorAll('[data-ver-voucher]').forEach(b => b.addEventListener('click', () => abrirModalVoucherAdmin(b.dataset.verVoucher)));
     cont.querySelectorAll('[data-asignar-hab]').forEach(b => b.addEventListener('click', () => asignarHabitacion(b.dataset.asignarHab)));
-    cont.querySelectorAll('[data-estado-cod]').forEach(b => b.addEventListener('click', () => accionReservaBackend(b.dataset.estadoCod, b.dataset.estadoVal)));
+    cont.querySelectorAll('[data-estado-cod]').forEach(b => b.addEventListener('click', () => accionReservaBackend(b.dataset.estadoCod, b.dataset.estadoVal, b.dataset.pagoTipo, Number(b.dataset.monto || 0))));
     cont.querySelectorAll('[data-del-cod]').forEach(b => b.addEventListener('click', () => eliminarReservaBackend(b.dataset.delCod)));
   } catch (e) {
     if (e.message === '401') return;
@@ -551,14 +551,20 @@ async function verificarVoucherBackend(pagoId, aprobar) {
   } catch (e) {}
 }
 
-async function accionReservaBackend(codigo, estado) {
-  if (!confirm(`¿Desea ${estado === 'Confirmada' ? 'confirmar' : 'cancelar'} la reserva ${codigo}?`)) return;
+async function accionReservaBackend(codigo, estado, pagoTipo = '', monto = 0) {
+  const esCobroEfectivo = estado === 'Confirmada' && pagoTipo === 'efectivo';
+  const pregunta = esCobroEfectivo
+    ? `¿Confirma que cobró S/ ${Number(monto).toFixed(2)} en EFECTIVO en recepción para la reserva ${codigo}? (Se confirmará la reserva y se aprobará el pago en Caja)`
+    : `¿Desea ${estado === 'Confirmada' ? 'confirmar' : 'cancelar'} la reserva ${codigo}?`;
+  if (!confirm(pregunta)) return;
   try {
     await fetchAdmin(API_RESERVAS + '/api/reservas/' + encodeURIComponent(codigo) + '/estado', {
       method: 'PATCH',
       body: JSON.stringify({ estado })
     });
-    showToast(`Reserva ${codigo} actualizada a ${estado}.`, 'ok');
+    showToast(esCobroEfectivo
+      ? `Cobro de S/ ${Number(monto).toFixed(2)} en efectivo registrado. Reserva ${codigo} CONFIRMADA y lista para Check-in QR.`
+      : `Reserva ${codigo} actualizada a ${estado}.`, 'ok', 4200);
   } catch (e) {}
   calCache = null;
   renderReservas();

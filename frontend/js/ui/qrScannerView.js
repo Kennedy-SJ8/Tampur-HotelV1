@@ -330,15 +330,30 @@ export async function ejecutarEscaneoQrBackend(codigoQr, accion, metodoEscaneo, 
     if (res.status === 409 && data.requiereConfirmacion) {
       reproducirBeep(false);
       if (fb) {
-        fb.innerHTML = `
-          <div class="qr-alert warn">
-            <b>Atención:</b> ${escapeHtml(data.error)}
-            <div style="margin-top:10px;"><button type="button" class="btn-sm btn-cancelar" id="btnForceCheckoutQr">Sí, confirmar Check-out ahora</button></div>
-          </div>
-        `;
-        document.getElementById('btnForceCheckoutQr')?.addEventListener('click', () => {
-          ejecutarEscaneoQrBackend(codigoQr, 'CHECK_OUT', metodoEscaneo, true);
-        });
+        if (data.requiereCobroEfectivo) {
+          const montoFmt = Number(data.montoCobrar || data.reserva?.total || 0).toFixed(2);
+          fb.innerHTML = `
+            <div class="qr-alert warn">
+              <b>Cobro en efectivo requerido:</b> ${escapeHtml(data.error)}
+              <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-primario btn-ico-inline" id="btnForceCobroCheckin">${svgIcon('check')} Cobré S/ ${montoFmt} · Confirmar y Hacer Check-in</button>
+              </div>
+            </div>
+          `;
+          document.getElementById('btnForceCobroCheckin')?.addEventListener('click', () => {
+            ejecutarEscaneoQrBackend(codigoQr, 'CHECK_IN', metodoEscaneo, true);
+          });
+        } else {
+          fb.innerHTML = `
+            <div class="qr-alert warn">
+              <b>Atención:</b> ${escapeHtml(data.error)}
+              <div style="margin-top:10px;"><button type="button" class="btn-sm btn-cancelar" id="btnForceCheckoutQr">Sí, confirmar Check-out ahora</button></div>
+            </div>
+          `;
+          document.getElementById('btnForceCheckoutQr')?.addEventListener('click', () => {
+            ejecutarEscaneoQrBackend(codigoQr, 'CHECK_OUT', metodoEscaneo, true);
+          });
+        }
       }
       return;
     }

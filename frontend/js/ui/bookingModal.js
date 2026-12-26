@@ -32,6 +32,8 @@ export function refrescarTotal() {
   if (rTot) rTot.textContent = 'S/ ' + Number(totalActual).toLocaleString('en-US');
   const conv = document.getElementById('rTotalConv');
   if (conv) conv.textContent = monedaActual !== 'PEN' && totalActual > 0 ? '≈ ' + formatearPrecio(totalActual) : '';
+  const efM = document.getElementById('efectivoMonto');
+  if (efM) efM.textContent = 'S/ ' + Number(totalActual).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function setDocStatus(texto, tipo) {
@@ -389,16 +391,20 @@ function comprimirImagenComprobante(file) {
 function actualizarMetodoPago() {
   const m = document.getElementById('rMetodo').value;
   const box = document.getElementById('qrBox');
+  const efBox = document.getElementById('efectivoBox');
   const badge = document.getElementById('pagoBadge');
   const app = document.getElementById('pagoApp');
   if (m === 'yape' || m === 'plin') {
     box.style.display = 'block';
+    if (efBox) efBox.style.display = 'none';
     badge.textContent = m.toUpperCase();
     badge.className = 'pago-badge ' + m;
     app.textContent = m === 'yape' ? 'Yape' : 'Plin';
     generarQrYape();
   } else {
     box.style.display = 'none';
+    if (efBox) efBox.style.display = 'flex';
+    refrescarTotal();
   }
 }
 

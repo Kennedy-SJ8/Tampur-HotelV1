@@ -3,6 +3,7 @@ package com.hoteltampur.reservas.controller;
 import com.hoteltampur.backoffice.model.LimpiezaDiariaEntity;
 import com.hoteltampur.backoffice.repository.LimpiezaDiariaRepository;
 import com.hoteltampur.backoffice.service.AuditLogService;
+import com.hoteltampur.pagos.repository.PagoRepository;
 import com.hoteltampur.reservas.model.EventoQrEntity;
 import com.hoteltampur.reservas.model.HabitacionEntity;
 import com.hoteltampur.reservas.model.ReservaEntity;
@@ -36,6 +37,7 @@ public class CheckInOutController {
     private final HabitacionRepository habitacionRepo;
     private final EventoQrRepository eventoQrRepo;
     private final LimpiezaDiariaRepository limpiezaRepo;
+    private final PagoRepository pagoRepo;
     private final QrTokenParser qrTokenParser;
     private final AuditLogService auditLogService;
     private final Clock clock;
@@ -44,6 +46,7 @@ public class CheckInOutController {
                                 HabitacionRepository habitacionRepo,
                                 EventoQrRepository eventoQrRepo,
                                 LimpiezaDiariaRepository limpiezaRepo,
+                                PagoRepository pagoRepo,
                                 QrTokenParser qrTokenParser,
                                 AuditLogService auditLogService,
                                 Clock clock) {
@@ -51,6 +54,7 @@ public class CheckInOutController {
         this.habitacionRepo = habitacionRepo;
         this.eventoQrRepo = eventoQrRepo;
         this.limpiezaRepo = limpiezaRepo;
+        this.pagoRepo = pagoRepo;
         this.qrTokenParser = qrTokenParser;
         this.auditLogService = auditLogService;
         this.clock = clock;
@@ -141,7 +145,13 @@ public class CheckInOutController {
         } else {
             siguienteAccion = "CHECK_IN";
             if ("Pendiente".equalsIgnoreCase(r.getEstado())) {
-                aviso = "La reserva aún figura como Pendiente de pago/confirmación. Al hacer Check-in se confirmará automáticamente.";
+                if ("efectivo".equalsIgnoreCase(r.getMetodoPago())) {
+                    requiereConfirmacion = true;
+                    aviso = String.format("COBRO EN EFECTIVO PENDIENTE: Debe cobrar S/ %.2f en recepción antes de entregar la llave y completar el Check-in.",
+                            r.getTotal());
+                } else {
+                    aviso = "La reserva aún figura como Pendiente de pago/confirmación. Al hacer Check-in se confirmará automáticamente.";
+                }
             }
         }
 
@@ -207,6 +217,18 @@ public class CheckInOutController {
                         "reserva", r.toRecord()
                 ));
             }
+            boolean esEfectivoPendiente = "efectivo".equalsIgnoreCase(r.getMetodoPago())
+                    && "Pendiente".equalsIgnoreCase(r.getEstado());
+            if (esEfectivoPendiente && !forzar) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                        "error", String.format("COBRO EN EFECTIVO PENDIENTE: Cobre S/ %.2f en recepción a %s antes de registrar el Check-in.",
+                                r.getTotal(), r.getNombre()),
+                        "requiereConfirmacion", true,
+                        "requiereCobroEfectivo", true,
+                        "montoCobrar", r.getTotal(),
+                        "reserva", r.toRecord()
+                ));
+            }
             if (r.getQrToken() == null || r.getQrToken().isBlank()) {
                 r.setQrToken("TMPQR-" + UUID.randomUUID().toString().replace("-", "").toUpperCase());
             }
@@ -216,6 +238,16 @@ public class CheckInOutController {
             }
             if ("Pendiente".equalsIgnoreCase(r.getEstado())) {
                 r.setEstado("Confirmada");
+            }
+            if ("efectivo".equalsIgnoreCase(r.getMetodoPago())) {
+                pagoRepo.findTopByCodigoReservaIgnoreCaseOrderByCreadoEnDesc(r.getCodigo()).ifPresent(p -> {
+                    if (!"APROBADO".equalsIgnoreCase(p.getEstado())) {
+                        p.setEstado("APROBADO");
+                        p.setVerificadoPor(operador);
+                        p.setVerificadoEn(ahoraLima);
+                        pagoRepo.save(p);
+                    }
+                });
             }
 
             r.setEstadoEstadia("CHECKED_IN");

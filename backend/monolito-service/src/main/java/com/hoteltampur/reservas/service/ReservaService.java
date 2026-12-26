@@ -1,5 +1,6 @@
 package com.hoteltampur.reservas.service;
 
+import com.hoteltampur.pagos.repository.PagoRepository;
 import com.hoteltampur.reservas.model.Habitacion;
 import com.hoteltampur.reservas.model.HabitacionEntity;
 import com.hoteltampur.reservas.model.Reserva;
@@ -15,6 +16,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 
@@ -35,20 +38,26 @@ public class ReservaService {
 
     private final HabitacionRepository habitacionRepo;
     private final ReservaRepository reservaRepo;
+    private final PagoRepository pagoRepo;
     private final DisponibilidadService disponibilidadService;
     private final ReservaValidator validator;
     private final NotificacionReservaPort notificacionPort;
+    private final Clock clock;
 
     public ReservaService(HabitacionRepository habitacionRepo,
                           ReservaRepository reservaRepo,
+                          PagoRepository pagoRepo,
                           DisponibilidadService disponibilidadService,
                           ReservaValidator validator,
-                          NotificacionReservaPort notificacionPort) {
+                          NotificacionReservaPort notificacionPort,
+                          Clock clock) {
         this.habitacionRepo = habitacionRepo;
         this.reservaRepo = reservaRepo;
+        this.pagoRepo = pagoRepo;
         this.disponibilidadService = disponibilidadService;
         this.validator = validator;
         this.notificacionPort = notificacionPort;
+        this.clock = clock;
     }
 
     public List<Habitacion> listarHabitacionesOrdenadas() {
@@ -160,6 +169,16 @@ public class ReservaService {
                 disponibilidadService.liberarFechasDeReserva(actual.getCodigo());
                 disponibilidadService.bloquearFechas(actual.getFechaEntrada(), actual.getFechaSalida(),
                         actual.getNumeroHabitacion(), actual.getCodigo());
+                if ("Confirmada".equals(nuevoEstado) && "efectivo".equalsIgnoreCase(actual.getMetodoPago())) {
+                    pagoRepo.findTopByCodigoReservaIgnoreCaseOrderByCreadoEnDesc(actual.getCodigo()).ifPresent(p -> {
+                        if (!"APROBADO".equalsIgnoreCase(p.getEstado())) {
+                            p.setEstado("APROBADO");
+                            p.setVerificadoPor("RECEPCION_EFECTIVO");
+                            p.setVerificadoEn(LocalDateTime.now(clock));
+                            pagoRepo.save(p);
+                        }
+                    });
+                }
             }
             reservaRepo.save(actual);
             return ResponseEntity.ok(Map.of("ok", true, "reserva", actual.toRecord()));
