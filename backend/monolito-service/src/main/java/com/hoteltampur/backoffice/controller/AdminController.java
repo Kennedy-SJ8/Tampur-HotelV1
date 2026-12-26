@@ -27,8 +27,10 @@ public class AdminController {
 
     public record LoginRequest(String usuario, String clave) {}
     public record RefreshRequest(String refreshToken) {}
-    public record CrearUsuarioRequest(String usuario, String nombre, String clave, String rol) {}
+    public record CrearUsuarioRequest(String usuario, String nombre, String correo, String clave, String rol) {}
     public record CambiarClaveRequest(String claveActual, String claveNueva) {}
+    public record SolicitarResetRequest(String identificador) {}
+    public record ConfirmarResetRequest(String identificador, String codigo, String nuevaClave) {}
 
     private final AdminAuthService auth;
     private final AdminUsuarioService usuarioService;
@@ -89,6 +91,42 @@ public class AdminController {
         return ResponseEntity.ok(Map.of("ok", true));
     }
 
+    @PostMapping("/recuperar-clave/solicitar")
+    public ResponseEntity<?> solicitarRecuperacion(@RequestBody SolicitarResetRequest body, HttpServletRequest request) {
+        String ip = obtenerIp(request);
+        if (auth.isRateLimited(ip)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(Map.of("error", "Demasiados intentos. Espere unos minutos e intente nuevamente."));
+        }
+        try {
+            return ResponseEntity.ok(usuarioService.solicitarRecuperacionClave(
+                    body != null ? body.identificador() : null, ip));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+        } catch (IllegalStateException ex) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error", ex.getMessage()));
+        }
+    }
+
+    @PostMapping("/recuperar-clave/confirmar")
+    public ResponseEntity<?> confirmarRecuperacion(@RequestBody ConfirmarResetRequest body, HttpServletRequest request) {
+        String ip = obtenerIp(request);
+        if (auth.isRateLimited(ip)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(Map.of("error", "Demasiados intentos. Espere unos minutos e intente nuevamente."));
+        }
+        try {
+            usuarioService.confirmarRecuperacionClave(
+                    body != null ? body.identificador() : null,
+                    body != null ? body.codigo() : null,
+                    body != null ? body.nuevaClave() : null,
+                    ip);
+            return ResponseEntity.ok(Map.of("ok", true, "mensaje", "Contraseña restablecida correctamente. Ya puede iniciar sesión."));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+        }
+    }
+
     @GetMapping("/me")
     public ResponseEntity<?> sesionActual(Authentication authentication) {
         String usuario = authentication != null ? authentication.getName() : "admin";
@@ -125,8 +163,23 @@ public class AdminController {
     @PostMapping("/usuarios")
     @PreAuthorize("hasRole('SUPERADMIN')")
     public ResponseEntity<UsuarioDTO> crearUsuario(@RequestBody CrearUsuarioRequest body, HttpServletRequest request) {
-        UsuarioDTO creado = usuarioService.crear(body.usuario(), body.nombre(), body.clave(), body.rol(), obtenerIp(request));
+        UsuarioDTO creado = usuarioService.crear(body.usuario(), body.nombre(), body.correo(), body.clave(), body.rol(), obtenerIp(request));
         return ResponseEntity.status(HttpStatus.CREATED).body(creado);
+    }
+
+    @PatchMapping("/usuarios/{id}/correo")
+    @PreAuthorize("hasRole('SUPERADMIN')")
+    public ResponseEntity<UsuarioDTO> actualizarCorreoUsuario(@PathVariable String id,
+                                                              @RequestBody Map<String, String> body,
+                                                              HttpServletRequest request) {
+        return ResponseEntity.ok(usuarioService.actualizarCorreoPorId(id, body.get("correo"), obtenerIp(request)));
+    }
+
+    @PatchMapping("/usuarios/mi-correo")
+    public ResponseEntity<UsuarioDTO> actualizarMiCorreo(@RequestBody Map<String, String> body,
+                                                         Authentication authCtx,
+                                                         HttpServletRequest request) {
+        return ResponseEntity.ok(usuarioService.actualizarMiCorreo(authCtx.getName(), body.get("correo"), obtenerIp(request)));
     }
 
     @PatchMapping("/usuarios/{id}/estado")

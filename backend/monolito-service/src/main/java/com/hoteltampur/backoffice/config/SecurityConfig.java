@@ -112,16 +112,18 @@ public class SecurityConfig {
                                 "/api/checkin-out/consultar-pase",
                                 "/api/admin/login",
                                 "/api/admin/refresh",
-                                "/api/admin/logout").permitAll()
+                                "/api/admin/logout",
+                                "/api/admin/recuperar-clave/solicitar",
+                                "/api/admin/recuperar-clave/confirmar").permitAll()
 
                         // Solo SUPERADMIN: usuarios, auditoría, tarifas, borrado definitivo de reservas
-                        .requestMatchers("/api/admin/usuarios", "/api/admin/usuarios/*/estado", "/api/admin/auditoria", "/api/admin/precios")
+                        .requestMatchers("/api/admin/usuarios", "/api/admin/usuarios/*/estado", "/api/admin/usuarios/*/correo", "/api/admin/auditoria", "/api/admin/precios")
                         .hasRole("SUPERADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/reservas/**")
                         .hasRole("SUPERADMIN")
 
-                        // Perfil y cambio de clave propia: cualquier rol autenticado
-                        .requestMatchers("/api/admin/me", "/api/admin/usuarios/mi-clave")
+                        // Perfil y cambio de clave/correo propio: cualquier rol autenticado
+                        .requestMatchers("/api/admin/me", "/api/admin/usuarios/mi-clave", "/api/admin/usuarios/mi-correo")
                         .hasAnyRole("SUPERADMIN", "RECEPCION", "CAJA", "HOUSEKEEPING")
 
                         // Finanzas y reportes: SUPERADMIN y CAJA

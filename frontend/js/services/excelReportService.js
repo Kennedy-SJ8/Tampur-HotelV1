@@ -982,12 +982,13 @@ export async function construirLibroExcel(ExcelJS, { reservas = [], pagos = [], 
     { header: 'Capacidad', width: 11 },
     { header: 'Tarifa/Noche', width: 15 },
     { header: 'Estado Actual', width: 15 },
-    { header: 'Limpieza Hoy', width: 14 },
-    { header: 'Huésped Actual', width: 24 },
+    { header: 'Limpieza Hoy', width: 19 },
+    { header: 'Huésped / Empresa Actual', width: 28 },
+    { header: 'Doc. Huésped (DNI/RUC/Extr.)', width: 24 },
     { header: 'Reserva Activa', width: 15 }
   ];
   habCols.forEach((c, i) => { wsHab.getColumn(i + 1).width = c.width; });
-  styleBanner(wsHab, 'L', 'HOTEL TÁMPUR · INVENTARIO Y OCUPACIÓN POR PISOS (20 HABITACIONES)', `Actualizado: ${fechaStr}`);
+  styleBanner(wsHab, 'M', 'HOTEL TÁMPUR · INVENTARIO Y OCUPACIÓN POR PISOS (20 HABITACIONES)', `Actualizado: ${fechaStr}`);
 
   const hdrHab = wsHab.getRow(4);
   habCols.forEach((c, i) => { hdrHab.getCell(i + 1).value = c.header; });
@@ -1002,6 +1003,24 @@ export async function construirLibroExcel(ExcelJS, { reservas = [], pagos = [], 
       ? 'Bloqueada (Ocupada)'
       : (h.limpieza === 'limpiada' ? 'Limpia' : (h.limpieza === 'pendiente' ? 'Pendiente' : '—'));
 
+    // Cruzar con reservas vivas para asegurar nombre + tipo/número de documento (DNI, RUC, Pasaporte, CE)
+    const habIdStr = String(h.numero || h.id || '').toUpperCase();
+    const resMatch = reservas.find(r =>
+      r.estado !== 'Cancelada' &&
+      ((h.codigoReservaActual && r.codigo === h.codigoReservaActual) ||
+       (String(r.numeroHabitacion || '').toUpperCase() === habIdStr && String(r.estadoEstadia || '').toUpperCase() === 'CHECKED_IN'))
+    ) || reservas.find(r =>
+      r.estado === 'Confirmada' &&
+      String(r.estadoEstadia || '').toUpperCase() !== 'CHECKED_OUT' &&
+      String(r.numeroHabitacion || '').toUpperCase() === habIdStr
+    );
+
+    const huespedNom = h.huespedActual || resMatch?.nombre || '—';
+    const docTipo = h.tipoDocumentoActual || resMatch?.tipoDocumento || '';
+    const docNum = h.documentoActual || resMatch?.dni || '';
+    const docTexto = docNum ? `${(docTipo || 'DOC').toUpperCase()}: ${docNum}` : '—';
+    const codResAct = h.codigoReservaActual || resMatch?.codigo || '—';
+
     const vals = [
       Number(h.piso || 1),
       sanitizeExcelCell(h.numero || h.id),
@@ -1013,8 +1032,9 @@ export async function construirLibroExcel(ExcelJS, { reservas = [], pagos = [], 
       Number(h.precioNoche || 0),
       estH,
       limpH,
-      sanitizeExcelCell(h.huespedActual || '—'),
-      sanitizeExcelCell(h.codigoReservaActual || '—')
+      sanitizeExcelCell(huespedNom),
+      sanitizeExcelCell(docTexto),
+      sanitizeExcelCell(codResAct)
     ];
 
     vals.forEach((v, i) => {
@@ -1023,7 +1043,7 @@ export async function construirLibroExcel(ExcelJS, { reservas = [], pagos = [], 
       cell.font = { name: 'Calibri', size: 10, bold: i === 1, color: { argb: PALETTE.ink } };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
       cell.border = borderThin();
-      cell.alignment = { vertical: 'middle', horizontal: i === 4 || i === 10 ? 'left' : (i === 7 ? 'right' : 'center') };
+      cell.alignment = { vertical: 'middle', horizontal: i === 4 || i === 10 || i === 11 ? 'left' : (i === 7 ? 'right' : 'center') };
     });
 
     row.getCell(1).numFmt = INT_FMT;
@@ -1035,7 +1055,7 @@ export async function construirLibroExcel(ExcelJS, { reservas = [], pagos = [], 
   });
 
   if (habitaciones.length > 0) {
-    wsHab.autoFilter = { from: 'A4', to: `L${habEnd}` };
+    wsHab.autoFilter = { from: 'A4', to: `M${habEnd}` };
     const totH = wsHab.getRow(habEnd + 1);
     totH.height = 25;
     totH.getCell(1).value = 'TOTAL';

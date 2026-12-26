@@ -27,14 +27,126 @@ export function showAdminError(msg) {
 function hideAdminError() { document.getElementById('aError')?.classList.remove('visible'); }
 
 export function abrirAdmin() {
+  volverAlLogin();
   if (getAdminToken()) entrarDash();
   else document.getElementById('adminLogin')?.classList.add('abierto');
 }
 
 export function cerrarAdmin() {
   detenerCamaraQr();
+  volverAlLogin();
   document.getElementById('adminLogin')?.classList.remove('abierto');
   document.getElementById('adminDash')?.classList.remove('abierto');
+}
+
+function showResetError(msg) {
+  const el = document.getElementById('recError');
+  if (!el) return;
+  el.textContent = msg || '';
+  el.classList.toggle('visible', Boolean(msg));
+}
+
+export function abrirRecuperacionClave() {
+  hideAdminError();
+  showResetError('');
+  const loginV = document.getElementById('adminLoginView');
+  const resetV = document.getElementById('adminResetView');
+  const step1 = document.getElementById('resetStep1');
+  const step2 = document.getElementById('resetStep2');
+  if (loginV) loginV.style.display = 'none';
+  if (resetV) resetV.style.display = 'block';
+  if (step1) step1.style.display = 'block';
+  if (step2) step2.style.display = 'none';
+  const usrActual = document.getElementById('aUsuario')?.value.trim() || '';
+  const inpId = document.getElementById('recIdentificador');
+  if (inpId && usrActual && !inpId.value) inpId.value = usrActual;
+  inpId?.focus();
+}
+
+export function volverAlLogin() {
+  showResetError('');
+  const loginV = document.getElementById('adminLoginView');
+  const resetV = document.getElementById('adminResetView');
+  if (loginV) loginV.style.display = 'block';
+  if (resetV) resetV.style.display = 'none';
+}
+
+export async function solicitarCodigoRecuperacion() {
+  const identificador = (document.getElementById('recIdentificador')?.value || '').trim();
+  const btn = document.getElementById('btnSolicitarReset');
+  showResetError('');
+  if (!identificador) {
+    showResetError('Ingrese su usuario o correo electrónico registrado.');
+    return;
+  }
+  if (btn) { btn.disabled = true; btn.textContent = 'Enviando código...'; }
+  try {
+    const res = await fetchWithTimeout(API_BACKOFFICE + '/api/admin/recuperar-clave/solicitar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identificador })
+    }, 20000);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showResetError(data.error || 'No se pudo enviar el código de recuperación.');
+      return;
+    }
+    const infoEl = document.getElementById('recInfo');
+    if (infoEl) infoEl.textContent = data.mensaje || 'Enviamos un código de 6 dígitos a su correo registrado.';
+    document.getElementById('resetStep1').style.display = 'none';
+    document.getElementById('resetStep2').style.display = 'block';
+    document.getElementById('recCodigo')?.focus();
+    showToast('Código de recuperación enviado a su correo.', 'ok', 4000);
+  } catch (e) {
+    showResetError('No se pudo conectar con el servidor.');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Enviar código al correo'; }
+  }
+}
+
+export async function confirmarNuevaClave() {
+  const identificador = (document.getElementById('recIdentificador')?.value || '').trim();
+  const codigo = (document.getElementById('recCodigo')?.value || '').trim();
+  const nuevaClave = document.getElementById('recClaveNueva')?.value || '';
+  const confirmClave = document.getElementById('recClaveConfirm')?.value || '';
+  const btn = document.getElementById('btnConfirmarReset');
+  showResetError('');
+
+  if (!/^\d{6}$/.test(codigo)) {
+    showResetError('Ingrese el código numérico de 6 dígitos enviado a su correo.');
+    return;
+  }
+  if (nuevaClave.length < 8) {
+    showResetError('La nueva contraseña debe tener al menos 8 caracteres.');
+    return;
+  }
+  if (nuevaClave !== confirmClave) {
+    showResetError('Las contraseñas no coinciden. Verifíquelas e intente nuevamente.');
+    return;
+  }
+
+  if (btn) { btn.disabled = true; btn.textContent = 'Actualizando...'; }
+  try {
+    const res = await fetchWithTimeout(API_BACKOFFICE + '/api/admin/recuperar-clave/confirmar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identificador, codigo, nuevaClave })
+    }, 20000);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showResetError(data.error || 'No se pudo restablecer la contraseña.');
+      return;
+    }
+    document.getElementById('recCodigo').value = '';
+    document.getElementById('recClaveNueva').value = '';
+    document.getElementById('recClaveConfirm').value = '';
+    volverAlLogin();
+    showToast('Contraseña restablecida con éxito. Ya puede iniciar sesión.', 'ok', 4500);
+  } catch (e) {
+    showResetError('No se pudo conectar con el servidor.');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Restablecer contraseña'; }
+  }
 }
 
 export function toggleAdminPw() {
@@ -262,7 +374,9 @@ async function renderReservas() {
             ${esBilletera ? `<button class="btn-sm btn-voucher-ver btn-ico-inline" data-ver-voucher="${codSafe}" title="Ver y ampliar comprobante Yape/Plin">${svgIcon('receipt')} Ver Voucher</button>` : ''}
             <button class="btn-sm btn-qr-ver btn-ico-inline" data-ver-qr="${codSafe}">${svgIcon('qr')} QR</button>
             ${puedeOperar && r.estado !== 'Confirmada' ? `<button class="btn-sm btn-confirmar btn-ico-inline" data-estado-cod="${codSafe}" data-estado-val="Confirmada" data-pago-tipo="${escapeHtml(pagoNorm)}" data-monto="${Number(r.total || 0)}">${svgIcon('check')} ${pagoNorm === 'efectivo' ? 'Cobrar Efectivo' : escapeHtml(tSafe('mon_confirmar'))}</button>` : ''}
-            ${puedeOperar && r.estado !== 'Cancelada' ? `<button class="btn-sm btn-cancelar btn-ico-inline" data-estado-cod="${codSafe}" data-estado-val="Cancelada">${svgIcon('x')} ${escapeHtml(tSafe('mon_cancelar'))}</button>` : ''}
+            ${puedeOperar && r.estado !== 'Cancelada' ? (esBilletera
+              ? `<button class="btn-sm btn-cancelar btn-ico-inline" data-cancel-con-voucher="${codSafe}" title="Debe revisar el voucher antes de cancelar este pago">${svgIcon('x')} Revisar y Cancelar</button>`
+              : `<button class="btn-sm btn-cancelar btn-ico-inline" data-estado-cod="${codSafe}" data-estado-val="Cancelada">${svgIcon('x')} ${escapeHtml(tSafe('mon_cancelar'))}</button>`) : ''}
             ${puedeEliminar ? `<button class="btn-sm btn-eliminar btn-ico-inline" data-del-cod="${codSafe}">${svgIcon('trash')} ${escapeHtml(tSafe('mon_eliminar'))}</button>` : ''}
           </div>
         </td>
@@ -322,7 +436,8 @@ async function renderReservas() {
       const r = reservasCacheAdmin.find(x => x.codigo === b.dataset.verQr);
       if (r) mostrarPaseEnVisor({ ...r, qrPayload: construirQrPayload(r.codigo, r.qrToken || r.codigo) }, true);
     }));
-    cont.querySelectorAll('[data-ver-voucher]').forEach(b => b.addEventListener('click', () => abrirModalVoucherAdmin(b.dataset.verVoucher)));
+    cont.querySelectorAll('[data-ver-voucher]').forEach(b => b.addEventListener('click', () => abrirModalVoucherAdmin(b.dataset.verVoucher, false)));
+    cont.querySelectorAll('[data-cancel-con-voucher]').forEach(b => b.addEventListener('click', () => abrirModalVoucherAdmin(b.dataset.cancelConVoucher, true)));
     cont.querySelectorAll('[data-asignar-hab]').forEach(b => b.addEventListener('click', () => asignarHabitacion(b.dataset.asignarHab)));
     cont.querySelectorAll('[data-estado-cod]').forEach(b => b.addEventListener('click', () => accionReservaBackend(b.dataset.estadoCod, b.dataset.estadoVal, b.dataset.pagoTipo, Number(b.dataset.monto || 0))));
     cont.querySelectorAll('[data-del-cod]').forEach(b => b.addEventListener('click', () => eliminarReservaBackend(b.dataset.delCod)));
@@ -385,7 +500,7 @@ export function rotarLightbox() {
   aplicarTransformLightbox();
 }
 
-async function abrirModalVoucherAdmin(codigo) {
+async function abrirModalVoucherAdmin(codigo, modoCancelar = false) {
   const m = document.getElementById('modalVoucherAdmin');
   const cont = document.getElementById('vaContenido');
   const tit = document.getElementById('vaTitulo');
@@ -404,7 +519,16 @@ async function abrirModalVoucherAdmin(codigo) {
     const res = await fetchAdmin(API_RESERVAS + '/api/pagos/reserva/' + encodeURIComponent(codigo));
     if (!res.ok) {
       if (chip) { chip.textContent = 'Sin voucher'; chip.className = 'estado Pendiente'; }
-      cont.innerHTML = '<div class="qr-alert warn">No se encontró un comprobante registrado para esta reserva todavía.</div>';
+      cont.innerHTML = `
+        <div class="qr-alert warn">No se encontró un comprobante registrado para esta reserva todavía.</div>
+        ${puedeVerificar && resInfo && resInfo.estado !== 'Cancelada' ? `
+          <div class="voucher-actions-bar">
+            <button type="button" class="btn-sm btn-cancelar btn-ico-inline" id="btnCancelarSinVoucher" style="padding:12px 18px;">${svgIcon('x')} Cancelar Reserva (Sin Voucher)</button>
+          </div>` : ''}`;
+      document.getElementById('btnCancelarSinVoucher')?.addEventListener('click', async () => {
+        cerrarModalVoucher();
+        await accionReservaBackend(codigo, 'Cancelada');
+      });
       return;
     }
     const p = await res.json();
@@ -417,6 +541,9 @@ async function abrirModalVoucherAdmin(codigo) {
 
     const metodoUpper = (p.metodo || 'YAPE').toUpperCase();
     const montoFmt = Number(p.monto || 0).toFixed(2);
+    const avisoCancelar = modoCancelar
+      ? '<div class="qr-alert warn" style="margin-bottom:14px;"><b>Verificación obligatoria:</b> Revise el comprobante adjunto antes de rechazar el pago y cancelar la reserva.</div>'
+      : '';
     const visorHtml = p.voucherImagen
       ? `
       <div class="va-viewer-card">
@@ -450,6 +577,7 @@ async function abrirModalVoucherAdmin(codigo) {
       : '—';
 
     cont.innerHTML = `
+      ${avisoCancelar}
       <div class="va-split">
         ${visorHtml}
         <div class="va-info-col">
@@ -475,10 +603,10 @@ async function abrirModalVoucherAdmin(codigo) {
             <span>3. Fecha, hora y N° de operación son válidos y recientes.</span>
           </div>
           ${p.verificadoPor ? `<p class="panel-hint" style="margin:0;">Verificado por <b>${escapeHtml(p.verificadoPor)}</b> (${escapeHtml(formatearFechaHora(p.verificadoEn))})</p>` : ''}
-          ${puedeVerificar && !aprobado ? `
+          ${puedeVerificar && !rechazado ? `
             <div class="voucher-actions-bar" style="margin-top:4px;">
-              <button type="button" class="btn btn-primario btn-ico-inline" id="btnAprobarVoucher">${svgIcon('check')} Aprobar Pago y Confirmar</button>
-              <button type="button" class="btn-sm btn-cancelar btn-ico-inline" id="btnRechazarVoucher" style="padding:12px 18px;">${svgIcon('x')} Rechazar</button>
+              ${!aprobado ? `<button type="button" class="btn btn-primario btn-ico-inline" id="btnAprobarVoucher">${svgIcon('check')} Aprobar Pago y Confirmar</button>` : ''}
+              <button type="button" class="btn-sm btn-cancelar btn-ico-inline" id="btnRechazarVoucher" style="padding:12px 18px;">${svgIcon('x')} Rechazar Pago y Cancelar Reserva</button>
             </div>` : ''}
         </div>
       </div>
@@ -527,7 +655,10 @@ async function abrirModalVoucherAdmin(codigo) {
     }
 
     document.getElementById('btnAprobarVoucher')?.addEventListener('click', () => verificarVoucherBackend(p.id, true));
-    document.getElementById('btnRechazarVoucher')?.addEventListener('click', () => verificarVoucherBackend(p.id, false));
+    document.getElementById('btnRechazarVoucher')?.addEventListener('click', () => {
+      if (!confirm(`¿Confirma que revisó el voucher y desea RECHAZAR el pago de S/ ${montoFmt} y CANCELAR la reserva ${codigo}?`)) return;
+      verificarVoucherBackend(p.id, false);
+    });
   } catch (e) {
     if (e.message !== '401') cont.innerHTML = '<div class="qr-alert err">Error cargando el comprobante.</div>';
   }

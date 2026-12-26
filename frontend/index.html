@@ -838,27 +838,65 @@
 <div class="admin-overlay" id="adminLogin" onclick="if(event.target===this)cerrarAdmin()">
   <div class="admin-caja">
     <img class="marca-mini" src="assets/img/logo-sin-fondo.png" alt="Hotel Támpur">
-    <h3 data-i18n="admin_titulo">Panel Administrativo</h3>
-    <p class="sub" data-i18n="admin_subtitulo">Ingrese sus credenciales para monitorear las reservas.</p>
-    <div class="campo-form">
-      <label data-i18n="admin_usuario">Usuario</label>
-      <input type="text" id="aUsuario" placeholder="admin" autocomplete="off">
-    </div>
-    <div class="campo-form">
-      <label data-i18n="admin_contrasena">Contraseña</label>
-      <div class="admin-pw-wrap">
-        <input type="password" id="aClave" placeholder="••••••••">
-        <button type="button" class="admin-pw-toggle" onclick="toggleAdminPw()" title="Mostrar contraseña">
-          <svg class="pw-ico-open" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" fill="none" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-          <svg class="pw-ico-hide" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" fill="none" stroke-width="2" style="display:none"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-        </button>
+
+    <div id="adminLoginView">
+      <h3 data-i18n="admin_titulo">Panel Administrativo</h3>
+      <p class="sub" data-i18n="admin_subtitulo">Ingrese sus credenciales para monitorear las reservas.</p>
+      <div class="campo-form">
+        <label for="aUsuario" data-i18n="admin_usuario">Usuario</label>
+        <input type="text" id="aUsuario" placeholder="admin" autocomplete="off">
       </div>
+      <div class="campo-form">
+        <label for="aClave" data-i18n="admin_contrasena">Contraseña</label>
+        <div class="admin-pw-wrap">
+          <input type="password" id="aClave" placeholder="••••••••">
+          <button type="button" class="admin-pw-toggle" onclick="toggleAdminPw()" title="Mostrar contraseña">
+            <svg class="pw-ico-open" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" fill="none" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg class="pw-ico-hide" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" fill="none" stroke-width="2" style="display:none"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="admin-error" id="aError"></div>
+      <button class="btn btn-primario admin-btn-login" id="btnAdminLogin" onclick="loginAdmin()">
+        <span class="btn-text" data-i18n="admin_ingresar">Ingresar</span>
+        <span class="btn-loading" style="display:none" data-i18n="admin_cargando">Entrando...</span>
+      </button>
+      <button type="button" class="admin-forgot-link" onclick="abrirRecuperacionClave()">¿Olvidó su contraseña? Recuperar por correo</button>
     </div>
-    <div class="admin-error" id="aError"></div>
-    <button class="btn btn-primario admin-btn-login" id="btnAdminLogin" onclick="loginAdmin()">
-      <span class="btn-text" data-i18n="admin_ingresar">Ingresar</span>
-      <span class="btn-loading" style="display:none" data-i18n="admin_cargando">Entrando...</span>
-    </button>
+
+    <div id="adminResetView" style="display:none;">
+      <h3>Recuperar contraseña</h3>
+      <p class="sub">Recibirá un código de 6 dígitos en el correo electrónico registrado de su usuario.</p>
+
+      <div id="resetStep1">
+        <div class="campo-form">
+          <label for="recIdentificador">Usuario o correo registrado</label>
+          <input type="text" id="recIdentificador" placeholder="Ej: recepcion1 o correo@hotel.com" autocomplete="off">
+        </div>
+        <button type="button" class="btn btn-primario admin-btn-login" id="btnSolicitarReset" onclick="solicitarCodigoRecuperacion()">Enviar código al correo</button>
+      </div>
+
+      <div id="resetStep2" style="display:none;">
+        <div class="admin-reset-info" id="recInfo"></div>
+        <div class="campo-form">
+          <label for="recCodigo">Código de 6 dígitos</label>
+          <input type="text" id="recCodigo" placeholder="Ej: 482910" maxlength="6" inputmode="numeric" autocomplete="one-time-code">
+        </div>
+        <div class="campo-form">
+          <label for="recClaveNueva">Nueva contraseña (mín. 8 caracteres)</label>
+          <input type="password" id="recClaveNueva" placeholder="Mínimo 8 caracteres">
+        </div>
+        <div class="campo-form">
+          <label for="recClaveConfirm">Confirmar nueva contraseña</label>
+          <input type="password" id="recClaveConfirm" placeholder="Repita la nueva contraseña">
+        </div>
+        <button type="button" class="btn btn-primario admin-btn-login" id="btnConfirmarReset" onclick="confirmarNuevaClave()">Restablecer contraseña</button>
+        <button type="button" class="admin-forgot-link" onclick="solicitarCodigoRecuperacion()">Reenviar código al correo</button>
+      </div>
+
+      <div class="admin-error" id="recError" style="margin-top:12px;"></div>
+      <button type="button" class="admin-forgot-link" onclick="volverAlLogin()">← Volver al inicio de sesión</button>
+    </div>
   </div>
 </div>
 

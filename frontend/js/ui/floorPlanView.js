@@ -70,10 +70,13 @@ export function createFloorPlanController({ containerId, mode = 'public', onSele
           ? `<span class="arch-limp pend btn-ico-inline" title="Pendiente de limpieza (post Check-out)">${svgIcon('sparkles')} Limpiar</span>`
           : '';
 
+    const docBadge = h.documentoActual
+      ? `${escapeHtml(h.tipoDocumentoActual || 'DNI')}: ${escapeHtml(h.documentoActual)} · `
+      : '';
     const huespedHtml = h.huespedActual
       ? `<div class="arch-guest-box">
            <span class="arch-guest-name btn-ico-inline">${svgIcon('user')} ${escapeHtml(h.huespedActual)}</span>
-           <span class="arch-guest-meta">${escapeHtml(h.codigoReservaActual || '')}${h.estadoEstadiaActual === 'CHECKED_IN' ? ' · <b>QR In-House</b>' : ''}</span>
+           <span class="arch-guest-meta">${docBadge}${escapeHtml(h.codigoReservaActual || '')}${h.estadoEstadiaActual === 'CHECKED_IN' ? ' · <b>QR In-House</b>' : ''}</span>
          </div>`
       : `<div class="arch-guest-empty">${vistaSafe} · ${areaTxt}</div>`;
 

@@ -3,6 +3,7 @@
 
 import { API_BACKOFFICE, fetchAdmin, getAdminProfile } from '../core/apiClient.js';
 import { escapeHtml, formatearFechaHora, showToast, svgIcon } from '../core/utils.js';
+import { validarCorreo } from '../core/validators.js';
 import { exportarReporteExcelProfesional } from '../services/excelReportService.js';
 
 export async function renderDashboardEjecutivo() {
@@ -124,6 +125,11 @@ export async function renderSeguridadAdmin() {
         <div class="campo-form"><label>Contraseña actual</label><input type="password" id="secClaveActual" placeholder="••••••••"></div>
         <div class="campo-form"><label>Nueva contraseña (mín. 8 caracteres)</label><input type="password" id="secClaveNueva" placeholder="Mínimo 8 caracteres"></div>
         <button type="button" class="btn btn-primario" id="btnCambiarMiClave">Actualizar contraseña</button>
+
+        <hr style="border:none;border-top:1px solid var(--border-subtle);margin:20px 0 16px;">
+        <h4 style="font-size:.95rem;margin-bottom:8px;">Mi correo de recuperación</h4>
+        <div class="campo-form"><label>Correo electrónico (para "¿Olvidó su contraseña?")</label><input type="email" id="secMiCorreo" placeholder="micorreo@hotel.com"></div>
+        <button type="button" class="btn-sm btn-confirmar" id="btnGuardarMiCorreo" style="padding:10px 16px;">Guardar correo de recuperación</button>
       </div>
 
       ${esSuper ? `
@@ -131,7 +137,7 @@ export async function renderSeguridadAdmin() {
         <div class="qr-panel-head">
           <div>
             <h3>Crear Operador del Hotel (RBAC)</h3>
-            <p class="qr-sub">Cree cuentas individuales para recepción o limpieza.</p>
+            <p class="qr-sub">Cree cuentas individuales con correo para recuperar contraseña.</p>
           </div>
         </div>
         <div class="fila">
@@ -147,8 +153,9 @@ export async function renderSeguridadAdmin() {
         </div>
         <div class="fila">
           <div class="campo-form"><label>Nombre completo</label><input type="text" id="newUsrNombre" placeholder="María Quispe"></div>
-          <div class="campo-form"><label>Contraseña inicial</label><input type="password" id="newUsrClave" placeholder="Mínimo 8 caracteres"></div>
+          <div class="campo-form"><label>Correo electrónico (recuperación)</label><input type="email" id="newUsrCorreo" placeholder="maria@hoteltampur.com"></div>
         </div>
+        <div class="campo-form"><label>Contraseña inicial (mín. 8 caracteres)</label><input type="password" id="newUsrClave" placeholder="Mínimo 8 caracteres"></div>
         <button type="button" class="btn btn-primario" id="btnCrearOperador">Crear operador</button>
       </div>` : ''}
     </div>
@@ -215,10 +222,27 @@ export async function renderSeguridadAdmin() {
     } catch (e) {}
   });
 
+  document.getElementById('btnGuardarMiCorreo')?.addEventListener('click', async () => {
+    const correo = (document.getElementById('secMiCorreo')?.value || '').trim();
+    const vc = validarCorreo(correo);
+    if (!vc.ok) { showToast(vc.error, 'warn'); return; }
+    try {
+      const res = await fetchAdmin(API_BACKOFFICE + '/api/admin/usuarios/mi-correo', {
+        method: 'PATCH',
+        body: JSON.stringify({ correo })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { showToast(data.error || 'No se pudo actualizar el correo.', 'err'); return; }
+      showToast('Correo de recuperación guardado.', 'ok');
+      if (esSuper) cargarUsuariosYAuditoria();
+    } catch (e) {}
+  });
+
   if (esSuper) {
     document.getElementById('btnCrearOperador')?.addEventListener('click', async () => {
       const usuario = document.getElementById('newUsrUser').value.trim();
       const nombre = document.getElementById('newUsrNombre').value.trim();
+      const correo = document.getElementById('newUsrCorreo').value.trim();
       const clave = document.getElementById('newUsrClave').value;
       const rol = document.getElementById('newUsrRol').value;
       if (!/^[a-zA-Z0-9._-]{3,30}$/.test(usuario)) {
@@ -229,6 +253,11 @@ export async function renderSeguridadAdmin() {
         showToast('Ingrese el nombre completo del operador (mín. 3 caracteres).', 'warn');
         return;
       }
+      const vc = validarCorreo(correo);
+      if (!vc.ok) {
+        showToast(vc.error, 'warn');
+        return;
+      }
       if (clave.length < 8) {
         showToast('La contraseña inicial debe tener al menos 8 caracteres.', 'warn');
         return;
@@ -236,11 +265,11 @@ export async function renderSeguridadAdmin() {
       try {
         const res = await fetchAdmin(API_BACKOFFICE + '/api/admin/usuarios', {
           method: 'POST',
-          body: JSON.stringify({ usuario, nombre, clave, rol })
+          body: JSON.stringify({ usuario, nombre, correo, clave, rol })
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) { showToast(data.error || 'No se pudo crear el usuario.', 'err'); return; }
-        showToast(`Operador ${usuario} (${rol}) creado.`, 'ok');
+        showToast(`Operador ${usuario} (${rol}) creado con correo ${correo}.`, 'ok');
         renderSeguridadAdmin();
       } catch (e) {}
     });
@@ -261,18 +290,40 @@ async function cargarUsuariosYAuditoria() {
       const usuarios = await resUsr.json();
       usrWrap.innerHTML = `
         <div class="tabla-wrap"><table class="tabla tabla-responsive-cards">
-          <thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Estado</th><th>Último Acceso</th><th>Acción</th></tr></thead>
+          <thead><tr><th>Usuario</th><th>Nombre</th><th>Correo (Recuperación)</th><th>Rol</th><th>Estado</th><th>Último Acceso</th><th>Acciones</th></tr></thead>
           <tbody>${usuarios.map(u => `
             <tr>
               <td data-label="Usuario"><b>${escapeHtml(u.usuario)}</b></td>
               <td data-label="Nombre">${escapeHtml(u.nombre)}</td>
+              <td data-label="Correo">${u.correo ? escapeHtml(u.correo) : '<span style="color:#d97706;font-weight:600;">Sin correo</span>'}</td>
               <td data-label="Rol"><span class="badge-estadia ${u.rol === 'SUPERADMIN' ? 'in' : 'out'}">${escapeHtml(u.rol)}</span></td>
               <td data-label="Estado"><span class="estado ${u.activo ? 'Confirmada' : 'Cancelada'}">${u.activo ? 'Activo' : 'Inactivo'}</span></td>
               <td data-label="Último Acceso">${escapeHtml(formatearFechaHora(u.ultimoAcceso))}</td>
-              <td data-label="Acción" class="td-acciones"><button class="btn-sm ${u.activo ? 'btn-cancelar' : 'btn-confirmar'}" data-toggle-usr="${escapeHtml(u.id)}" data-next-activo="${!u.activo}">${u.activo ? 'Desactivar' : 'Activar'}</button></td>
+              <td data-label="Acciones" class="td-acciones">
+                <div class="res-actions-grid">
+                  <button class="btn-sm btn-eliminar" data-edit-correo-usr="${escapeHtml(u.id)}" data-curr-correo="${escapeHtml(u.correo || '')}">Editar correo</button>
+                  <button class="btn-sm ${u.activo ? 'btn-cancelar' : 'btn-confirmar'}" data-toggle-usr="${escapeHtml(u.id)}" data-next-activo="${!u.activo}">${u.activo ? 'Desactivar' : 'Activar'}</button>
+                </div>
+              </td>
             </tr>`).join('')}
           </tbody>
         </table></div>`;
+
+      usrWrap.querySelectorAll('[data-edit-correo-usr]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const nuevo = prompt('Ingrese el correo electrónico de recuperación para este operador:', btn.dataset.currCorreo || '');
+          if (nuevo === null) return;
+          const vc = validarCorreo(nuevo);
+          if (!vc.ok) { showToast(vc.error, 'warn'); return; }
+          const res = await fetchAdmin(API_BACKOFFICE + '/api/admin/usuarios/' + encodeURIComponent(btn.dataset.editCorreoUsr) + '/correo', {
+            method: 'PATCH',
+            body: JSON.stringify({ correo: nuevo.trim() })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) showToast(data.error || 'Error actualizando correo.', 'err');
+          else { showToast('Correo del operador actualizado.', 'ok'); cargarUsuariosYAuditoria(); }
+        });
+      });
 
       usrWrap.querySelectorAll('[data-toggle-usr]').forEach(btn => {
         btn.addEventListener('click', async () => {

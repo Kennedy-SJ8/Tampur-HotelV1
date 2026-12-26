@@ -129,6 +129,24 @@ create table if not exists limpieza_diaria (
   actualizado_en timestamptz default now()
 );
 
+-- 7. Tabla de operadores RBAC del panel admin (con recuperación de contraseña por correo)
+create table if not exists usuarios_admin (
+  id              text primary key,
+  usuario         text not null unique,
+  nombre          text not null,
+  correo          text,
+  password_hash   text not null,
+  rol             text not null default 'RECEPCION',
+  activo          boolean not null default true,
+  reset_code_hash text,
+  reset_expira_en timestamptz,
+  ultimo_acceso   timestamptz,
+  creado_en       timestamptz default now()
+);
+alter table usuarios_admin add column if not exists correo          text;
+alter table usuarios_admin add column if not exists reset_code_hash text;
+alter table usuarios_admin add column if not exists reset_expira_en timestamptz;
+
 -- Índices de producción
 create unique index if not exists idx_reservas_qr_token on reservas(qr_token) where qr_token is not null;
 create unique index if not exists idx_reservas_idempotency on reservas(idempotency_key) where idempotency_key is not null;

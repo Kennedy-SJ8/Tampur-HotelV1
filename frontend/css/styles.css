@@ -4421,3 +4421,36 @@ body.tema-oscuro .arch-limp.locked {
   font-weight: 700;
   color: #059669;
 }
+
+/* Recuperación de contraseña en modal Login Admin */
+.admin-forgot-link {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+  background: none;
+  border: none;
+  color: var(--cobre);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+.admin-forgot-link:hover {
+  text-decoration: underline;
+  opacity: 0.85;
+}
+.admin-reset-info {
+  background: var(--cobre-soft);
+  border: 1px solid rgba(5, 150, 105, 0.28);
+  color: var(--forest-deep);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin-bottom: 14px;
+  line-height: 1.45;
+}
+body.tema-oscuro .admin-reset-info {
+  color: #a7f3d0;
+}

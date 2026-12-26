@@ -9,5 +9,7 @@ import java.util.Optional;
 @Repository
 public interface UsuarioAdminRepository extends JpaRepository<UsuarioAdminEntity, String> {
     Optional<UsuarioAdminEntity> findByUsuarioIgnoreCase(String usuario);
+    Optional<UsuarioAdminEntity> findByCorreoIgnoreCase(String correo);
     boolean existsByUsuarioIgnoreCase(String usuario);
+    boolean existsByCorreoIgnoreCase(String correo);
 }
