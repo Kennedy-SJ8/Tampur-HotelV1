@@ -145,8 +145,13 @@ public class ReservaService {
         return reservaRepo.findByCodigoIgnoreCase(codigo).map(actual -> {
             actual.setEstado(nuevoEstado);
             if ("Cancelada".equals(nuevoEstado)) {
+                actual.setEstadoEstadia("CANCELADA");
                 disponibilidadService.liberarFechasDeReserva(actual.getCodigo());
             } else {
+                if ("CANCELADA".equalsIgnoreCase(actual.getEstadoEstadia())
+                        || "RECHAZADA".equalsIgnoreCase(actual.getEstadoEstadia())) {
+                    actual.setEstadoEstadia("PENDIENTE");
+                }
                 if (actual.getNumeroHabitacion() == null || actual.getNumeroHabitacion().isBlank()) {
                     String num = disponibilidadService.asignarHabitacionLibre(
                             actual.getTipoHabitacion(), actual.getFechaEntrada(), actual.getFechaSalida(), null);

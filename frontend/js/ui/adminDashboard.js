@@ -1,7 +1,7 @@
 // SRP: Panel Administrativo (Auth, Monitoreo de Reservas, Plano 4 Pisos, Calendario Dinámico 20 Hab, Limpieza, Caja, Tarifas).
 
 import { API_RESERVAS, API_BACKOFFICE, fetchAdmin, fetchWithTimeout, getAdminToken, getAdminRefreshToken, getAdminProfile, setAdminSession, setOnUnauthorized } from '../core/apiClient.js';
-import { escapeHtml, formatearFechaHora, construirQrPayload, badgeEstadoEstadia, showToast } from '../core/utils.js';
+import { escapeHtml, formatearFechaHora, construirQrPayload, badgeEstadoEstadia, showToast, svgIcon } from '../core/utils.js';
 import { TARIFAS, habitacionesActuales, getHabitacionesLocalAdmin, setHabitacionesLocalAdmin, cargarTarifasLocales, sincronizarHabitacionesDesdeServidor } from '../services/hotelCatalog.js';
 import { createFloorPlanController } from './floorPlanView.js';
 import { renderQrScanner, detenerCamaraQr } from './qrScannerView.js';
@@ -181,7 +181,7 @@ async function renderReservas() {
     const filtros = `
       <div class="mon-toolbar-card">
         <div class="mon-search-wrap">
-          <span class="mon-search-ico">🔍</span>
+          <span class="mon-search-ico">${svgIcon('search')}</span>
           <input type="text" id="filtroReservas" placeholder="${escapeHtml(tSafe('mon_buscar') || 'Buscar por código, huésped, DNI o habitación...')}">
         </div>
         <div class="mon-pill-group" id="monEstadoPills">
@@ -196,7 +196,7 @@ async function renderReservas() {
           <option value="plin">Plin</option>
           <option value="efectivo">Efectivo</option>
         </select>
-        ${puedeOperar ? '<button type="button" class="btn-sm btn-confirmar" id="btnIrQr" style="margin-left:auto;">📷 Escáner QR</button>' : '<span class="chip-metodo" style="margin-left:auto;">Modo consulta (Rol ' + escapeHtml(rolActual) + ')</span>'}
+        ${puedeOperar ? `<button type="button" class="btn-sm btn-confirmar btn-ico-inline" id="btnIrQr" style="margin-left:auto;">${svgIcon('qr')} Escáner QR</button>` : '<span class="chip-metodo" style="margin-left:auto;">Modo consulta (Rol ' + escapeHtml(rolActual) + ')</span>'}
       </div>`;
 
     const filas = rs.map(r => {
@@ -210,56 +210,56 @@ async function renderReservas() {
           : `<span class="badge-pago efectivo">${escapeHtml(tSafe('mon_badge_efectivo') || 'Efectivo')}</span>`;
       const hoyBadge = r.checkinHoy ? `<span class="badge-hoy checkin">${escapeHtml(tSafe('mon_checkin_hoy'))}</span>`
         : r.checkoutHoy ? `<span class="badge-hoy checkout">${escapeHtml(tSafe('mon_checkout_hoy'))}</span>` : '';
-      const verifBadge = r.documentoVerificado ? `<span class="badge-verif" title="Verificado con Decolecta">✓ ${escapeHtml(r.tipoDocumento || 'DNI')}</span>` : '';
+      const verifBadge = r.documentoVerificado ? `<span class="badge-verif" title="Verificado con Decolecta">${svgIcon('check')} ${escapeHtml(r.tipoDocumento || 'DNI')}</span>` : '';
       const rowCls = `row-${(r.estado || 'pendiente').toLowerCase()}`;
       const nochesNum = Number(r.noches || 0);
 
       return `
       <tr class="${escapeHtml(rowCls)}" data-estado="${escapeHtml(r.estado || '')}" data-pago="${escapeHtml(pagoNorm)}">
-        <td>
+        <td data-label="Reserva">
           <div class="res-cell-stack">
             <div class="res-code-row"><b>${codSafe}</b>${hoyBadge}</div>
             <span class="res-sub">${escapeHtml(r.tipoHabitacion)}</span>
           </div>
         </td>
-        <td>
+        <td data-label="Huésped">
           <div class="res-cell-stack">
             <b>${escapeHtml(r.nombre)}</b>
             <span class="res-sub">${escapeHtml(r.tipoDocumento || 'DNI')}: ${escapeHtml(r.dni)} ${verifBadge}</span>
           </div>
         </td>
-        <td style="white-space:nowrap">
+        <td data-label="Habitación" style="white-space:nowrap">
           ${puedeOperar
             ? `<div class="res-hab-inline"><input id="hab_${codSafe}" value="${escapeHtml(r.numeroHabitacion || '')}" placeholder="Ej: 204" class="input-hab"><button class="btn-sm btn-confirmar" data-asignar-hab="${codSafe}">OK</button></div>`
             : `<b>${escapeHtml(r.numeroHabitacion || 'Sin asignar')}</b>`}
         </td>
-        <td>
+        <td data-label="Estadía">
           <div class="res-cell-stack">
             <span style="white-space:nowrap">${escapeHtml(r.fechaEntrada)} → ${escapeHtml(r.fechaSalida)}</span>
             <span class="res-sub">${nochesNum} ${nochesNum === 1 ? 'noche' : 'noches'}</span>
           </div>
         </td>
-        <td>
+        <td data-label="Total / Pago">
           <div class="res-cell-stack">
             <b>S/ ${Number(r.total || 0).toLocaleString('en-US')}</b>
             <div>${pagoIcon}</div>
           </div>
         </td>
-        <td>
+        <td data-label="Estado & QR">
           <div class="res-cell-stack">
             <div><span class="estado ${escapeHtml(r.estado)}">${escapeHtml(r.estado)}</span></div>
-            <div>${badgeEstadoEstadia(r.estadoEstadia)}</div>
+            <div>${badgeEstadoEstadia(r.estadoEstadia, r.estado)}</div>
             ${r.checkinRealEn ? `<div class="estadia-ts">In: ${escapeHtml(formatearFechaHora(r.checkinRealEn))}</div>` : ''}
             ${r.checkoutRealEn ? `<div class="estadia-ts">Out: ${escapeHtml(formatearFechaHora(r.checkoutRealEn))}</div>` : ''}
           </div>
         </td>
-        <td>
+        <td data-label="Acciones" class="td-acciones">
           <div class="res-actions-grid">
-            ${esBilletera ? `<button class="btn-sm btn-voucher-ver" data-ver-voucher="${codSafe}" title="Ver y ampliar comprobante Yape/Plin">🧾 Ver Voucher</button>` : ''}
-            <button class="btn-sm btn-qr-ver" data-ver-qr="${codSafe}">QR</button>
-            ${puedeOperar && r.estado !== 'Confirmada' ? `<button class="btn-sm btn-confirmar" data-estado-cod="${codSafe}" data-estado-val="Confirmada">${escapeHtml(tSafe('mon_confirmar'))}</button>` : ''}
-            ${puedeOperar && r.estado !== 'Cancelada' ? `<button class="btn-sm btn-cancelar" data-estado-cod="${codSafe}" data-estado-val="Cancelada">${escapeHtml(tSafe('mon_cancelar'))}</button>` : ''}
-            ${puedeEliminar ? `<button class="btn-sm btn-eliminar" data-del-cod="${codSafe}">${escapeHtml(tSafe('mon_eliminar'))}</button>` : ''}
+            ${esBilletera ? `<button class="btn-sm btn-voucher-ver btn-ico-inline" data-ver-voucher="${codSafe}" title="Ver y ampliar comprobante Yape/Plin">${svgIcon('receipt')} Ver Voucher</button>` : ''}
+            <button class="btn-sm btn-qr-ver btn-ico-inline" data-ver-qr="${codSafe}">${svgIcon('qr')} QR</button>
+            ${puedeOperar && r.estado !== 'Confirmada' ? `<button class="btn-sm btn-confirmar btn-ico-inline" data-estado-cod="${codSafe}" data-estado-val="Confirmada">${svgIcon('check')} ${escapeHtml(tSafe('mon_confirmar'))}</button>` : ''}
+            ${puedeOperar && r.estado !== 'Cancelada' ? `<button class="btn-sm btn-cancelar btn-ico-inline" data-estado-cod="${codSafe}" data-estado-val="Cancelada">${svgIcon('x')} ${escapeHtml(tSafe('mon_cancelar'))}</button>` : ''}
+            ${puedeEliminar ? `<button class="btn-sm btn-eliminar btn-ico-inline" data-del-cod="${codSafe}">${svgIcon('trash')} ${escapeHtml(tSafe('mon_eliminar'))}</button>` : ''}
           </div>
         </td>
       </tr>`;
@@ -268,7 +268,7 @@ async function renderReservas() {
     cont.innerHTML = kpis + filtros + `
       <div class="res-sub" id="monCountLabel" style="margin:0 0 8px 4px;">Mostrando ${rs.length} de ${rs.length} reservas</div>
       <div class="tabla-wrap">
-        <table class="tabla" id="tablaReservas">
+        <table class="tabla tabla-responsive-cards" id="tablaReservas">
           <thead>
             <tr>
               <th>${escapeHtml(tSafe('mon_th_codigo') || 'Reserva')}</th>
@@ -417,25 +417,25 @@ async function abrirModalVoucherAdmin(codigo) {
       <div class="va-viewer-card">
         <div class="va-viewer-bar">
           <div class="va-zoom-group">
-            <button type="button" class="va-tool-btn" id="vaBtnZoomOut" title="Alejar">−</button>
+            <button type="button" class="va-tool-btn btn-ico-inline" id="vaBtnZoomOut" title="Alejar">${svgIcon('zoomOut')}</button>
             <span class="va-zoom-val" id="vaZoomLbl">100%</span>
-            <button type="button" class="va-tool-btn" id="vaBtnZoomIn" title="Acercar">+</button>
+            <button type="button" class="va-tool-btn btn-ico-inline" id="vaBtnZoomIn" title="Acercar">${svgIcon('zoomIn')}</button>
             <button type="button" class="va-tool-btn" id="vaBtnZoomReset" title="Restablecer">100%</button>
-            <button type="button" class="va-tool-btn" id="vaBtnRotar" title="Rotar 90°">↻ Rotar</button>
+            <button type="button" class="va-tool-btn btn-ico-inline" id="vaBtnRotar" title="Rotar 90°">${svgIcon('rotate')} Rotar</button>
           </div>
           <div class="va-zoom-group">
-            <button type="button" class="va-tool-btn primary" id="vaBtnFullscreen">⛶ Ampliar</button>
-            <a class="va-tool-btn" href="${escapeHtml(p.voucherImagen)}" download="voucher-${escapeHtml(codigo)}.jpg" style="text-decoration:none;">⬇ Guardar</a>
+            <button type="button" class="va-tool-btn primary btn-ico-inline" id="vaBtnFullscreen">${svgIcon('expand')} Ampliar</button>
+            <a class="va-tool-btn btn-ico-inline" href="${escapeHtml(p.voucherImagen)}" download="voucher-${escapeHtml(codigo)}.jpg" style="text-decoration:none;">${svgIcon('download')} Guardar</a>
           </div>
         </div>
         <div class="va-canvas-wrap" id="vaCanvasWrap">
           <img id="vaZoomImg" src="${escapeHtml(p.voucherImagen)}" alt="Comprobante de pago">
         </div>
-        <div class="va-viewer-hint">Haz clic en la captura o en <b>⛶ Ampliar</b> para verla en pantalla completa · Usa <b>+ / −</b> para leer el monto y N° de operación.</div>
+        <div class="va-viewer-hint">Haz clic en la captura o en <b>Ampliar</b> para verla en pantalla completa · Usa los botones de zoom para leer el monto y N° de operación.</div>
       </div>`
       : `
       <div class="va-viewer-card" style="padding:28px;color:#cbd5e1;text-align:center;justify-content:center;min-height:260px;">
-        <div style="font-size:2rem;margin-bottom:8px;">🧾</div>
+        <div style="display:grid;place-items:center;width:54px;height:54px;margin:0 auto 12px;border-radius:16px;background:rgba(16,185,129,0.16);color:#6ee7b7;">${svgIcon('receipt', 'ui-ico-lg')}</div>
         <b style="color:#fff;margin-bottom:6px;">Sin captura adjunta</b>
         <p style="font-size:.84rem;color:#94a3b8;max-width:340px;margin:0 auto;">El huésped reportó pago por ${escapeHtml(metodoUpper)} sin subir imagen. Verifique el abono exacto de S/ ${montoFmt} directamente en su app (920 755 995).</p>
       </div>`;
@@ -472,8 +472,8 @@ async function abrirModalVoucherAdmin(codigo) {
           ${p.verificadoPor ? `<p class="panel-hint" style="margin:0;">Verificado por <b>${escapeHtml(p.verificadoPor)}</b> (${escapeHtml(formatearFechaHora(p.verificadoEn))})</p>` : ''}
           ${puedeVerificar && !aprobado ? `
             <div class="voucher-actions-bar" style="margin-top:4px;">
-              <button type="button" class="btn btn-primario" id="btnAprobarVoucher">✓ Aprobar Pago y Confirmar</button>
-              <button type="button" class="btn-sm btn-cancelar" id="btnRechazarVoucher" style="padding:12px 18px;">✕ Rechazar</button>
+              <button type="button" class="btn btn-primario btn-ico-inline" id="btnAprobarVoucher">${svgIcon('check')} Aprobar Pago y Confirmar</button>
+              <button type="button" class="btn-sm btn-cancelar btn-ico-inline" id="btnRechazarVoucher" style="padding:12px 18px;">${svgIcon('x')} Rechazar</button>
             </div>` : ''}
         </div>
       </div>
@@ -539,7 +539,8 @@ async function verificarVoucherBackend(pagoId, aprobar) {
       showToast(d.error || 'No se pudo actualizar el pago.', 'err');
       return;
     }
-    showToast(aprobar ? 'Pago aprobado y reserva CONFIRMADA. Se envió correo al cliente.' : 'Comprobante marcado como rechazado.', aprobar ? 'ok' : 'warn', 4000);
+    showToast(aprobar ? 'Pago aprobado y reserva CONFIRMADA. Se envió correo al cliente.' : 'Comprobante rechazado y reserva CANCELADA (fechas liberadas).', aprobar ? 'ok' : 'warn', 4200);
+    calCache = null;
     cerrarModalVoucher();
     renderReservas();
   } catch (e) {}
@@ -590,17 +591,17 @@ function renderReservasLocal() {
   const rs = getReservasLocal();
   if (!rs.length) { cont.innerHTML = '<p style="color:#888">No hay reservas aún (sin conexión al servidor).</p>'; return; }
   const filas = rs.map((r, i) => `
-    <tr>
-      <td><b>${escapeHtml(r.codigo)}</b></td>
-      <td>${escapeHtml(r.nombre)}<br><small>DNI: ${escapeHtml(r.dni)}</small></td>
-      <td>${escapeHtml(r.habitacion)}</td>
-      <td>${escapeHtml(r.llegada)} → ${escapeHtml(r.salida)}</td>
-      <td>${Number(r.noches || 0)}</td>
-      <td>S/ ${Number(r.total || 0).toLocaleString('en-US')}</td>
-      <td><span class="estado ${escapeHtml(r.estado)}">${escapeHtml(r.estado)}</span></td>
-      <td><button class="btn-sm btn-eliminar" data-del-local="${i}">Eliminar</button></td>
+    <tr class="row-${escapeHtml((r.estado || 'pendiente').toLowerCase())}">
+      <td data-label="Código"><b>${escapeHtml(r.codigo)}</b></td>
+      <td data-label="Huésped"><div class="res-cell-stack"><b>${escapeHtml(r.nombre)}</b><span class="res-sub">DNI: ${escapeHtml(r.dni)}</span></div></td>
+      <td data-label="Habitación">${escapeHtml(r.habitacion)}</td>
+      <td data-label="Fechas">${escapeHtml(r.llegada)} → ${escapeHtml(r.salida)}</td>
+      <td data-label="Noches">${Number(r.noches || 0)}</td>
+      <td data-label="Total"><b>S/ ${Number(r.total || 0).toLocaleString('en-US')}</b></td>
+      <td data-label="Estado"><span class="estado ${escapeHtml(r.estado)}">${escapeHtml(r.estado)}</span></td>
+      <td data-label="Acciones" class="td-acciones"><button class="btn-sm btn-eliminar btn-ico-inline" data-del-local="${i}">${svgIcon('trash')} Eliminar</button></td>
     </tr>`).join('');
-  cont.innerHTML = `<div class="tabla-wrap"><table class="tabla"><thead><tr><th>Código</th><th>Huésped</th><th>Habitación</th><th>Fechas</th><th>Noches</th><th>Total</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>${filas}</tbody></table></div>`;
+  cont.innerHTML = `<div class="tabla-wrap"><table class="tabla tabla-responsive-cards"><thead><tr><th>Código</th><th>Huésped</th><th>Habitación</th><th>Fechas</th><th>Noches</th><th>Total</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>${filas}</tbody></table></div>`;
   cont.querySelectorAll('[data-del-local]').forEach(b => b.addEventListener('click', () => {
     const arr = getReservasLocal();
     arr.splice(Number(b.dataset.delLocal), 1);
@@ -882,13 +883,17 @@ function pintarLimpieza(habitaciones, desdeServidor, confirmadas) {
   const bloquesPiso = Object.keys(porPiso).sort().map(piso => {
     const filas = porPiso[piso].sort((a, b) => a.numero - b.numero).map(h => {
       const esLimpiada = h.limpieza === 'limpiada';
-      const prio = h.prioridad === 1 ? '🔴' : h.prioridad === 2 ? '🟡' : '⚪';
+      const prio = h.prioridad === 1
+        ? '<span class="prio-dot alta" title="Prioridad alta"></span>'
+        : h.prioridad === 2
+          ? '<span class="prio-dot media" title="Prioridad media"></span>'
+          : '<span class="prio-dot normal" title="Prioridad normal"></span>';
       const flujo = h.estadoFlujo || 'pendiente';
       const btnFlujo = flujo === 'pendiente'
         ? `<button class="btn-sm btn-confirmar" data-limp-iniciar="${Number(h.numero)}">Iniciar</button>`
         : flujo === 'en_curso'
           ? `<button class="btn-sm btn-confirmar" data-limp-completar="${Number(h.numero)}">Completar</button>`
-          : '<span class="flujo-completada">✓</span>';
+          : `<span class="flujo-completada">${svgIcon('check')}</span>`;
       return `
       <div class="limp-card ${esLimpiada ? 'limpiada' : ''}">
         <div class="limp-card-top">
@@ -914,7 +919,7 @@ function pintarLimpieza(habitaciones, desdeServidor, confirmadas) {
       <div class="kpi"><div class="num">${total - totalLimpiadas}</div><div class="lbl">Pendientes</div></div>
       <div class="kpi"><div class="num">${pct}%</div><div class="lbl">Progreso</div></div>
     </div>
-    <div style="margin-bottom:16px;"><button class="btn btn-primario" id="btnImprimirLimp">Imprimir lista</button></div>
+    <div style="margin-bottom:16px;"><button class="btn btn-primario btn-ico-inline" id="btnImprimirLimp">${svgIcon('printer')} Imprimir lista</button></div>
     ${confirmadas.length ? `<p style="font-size:.86rem;color:var(--text-muted);margin-bottom:12px;">Reservas confirmadas activas: <b>${confirmadas.length}</b></p>` : ''}
     ${bloquesPiso}`;
 

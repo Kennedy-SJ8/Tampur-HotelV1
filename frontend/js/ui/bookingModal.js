@@ -520,7 +520,7 @@ export function mostrarPaseEnVisor(pase, modoAdmin = false) {
   document.getElementById('pvNombre').textContent = pase.nombre || 'Huésped';
   document.getElementById('pvSub').textContent = `${pase.tipoHabitacion || ''}${pase.numeroHabitacion ? ' · Hab. ' + pase.numeroHabitacion : ''} · ${pase.huespedes || 1} huésped(es)`;
   document.getElementById('pvCodigo').textContent = pase.codigo || '---';
-  document.getElementById('pvEstadoEstadia').innerHTML = badgeEstadoEstadia(pase.estadoEstadia);
+  document.getElementById('pvEstadoEstadia').innerHTML = badgeEstadoEstadia(pase.estadoEstadia, pase.estado);
   renderQrSvg(document.getElementById('pvQrWrap'), pase.qrPayload || construirQrPayload(pase.codigo, pase.qrToken), 5);
 
   const det = document.getElementById('pvDetalles');

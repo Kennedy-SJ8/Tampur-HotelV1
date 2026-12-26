@@ -9,6 +9,7 @@ import com.hoteltampur.pagos.repository.PagoRepository;
 import com.hoteltampur.pagos.strategy.MetodoPagoStrategy;
 import com.hoteltampur.reservas.model.ReservaEntity;
 import com.hoteltampur.reservas.repository.ReservaRepository;
+import com.hoteltampur.reservas.service.DisponibilidadService;
 import com.hoteltampur.shared.port.NotificacionPagoPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,6 +39,7 @@ public class PagoService {
 
     private final PagoRepository pagoRepo;
     private final ReservaRepository reservaRepo;
+    private final DisponibilidadService disponibilidadService;
     private final List<MetodoPagoStrategy> estrategias;
     private final NotificacionPagoPort notificacionPagoPort;
     private final AuditLogService auditLogService;
@@ -46,6 +48,7 @@ public class PagoService {
 
     public PagoService(PagoRepository pagoRepo,
                        ReservaRepository reservaRepo,
+                       DisponibilidadService disponibilidadService,
                        List<MetodoPagoStrategy> estrategias,
                        NotificacionPagoPort notificacionPagoPort,
                        AuditLogService auditLogService,
@@ -53,6 +56,7 @@ public class PagoService {
                        @Value("${pagos.webhook-secret:}") String webhookSecret) {
         this.pagoRepo = pagoRepo;
         this.reservaRepo = reservaRepo;
+        this.disponibilidadService = disponibilidadService;
         this.estrategias = estrategias;
         this.notificacionPagoPort = notificacionPagoPort;
         this.auditLogService = auditLogService;
@@ -142,6 +146,10 @@ public class PagoService {
         reservaRepo.findByCodigoIgnoreCase(pago.getCodigoReserva()).ifPresent(reserva -> {
             if (aprobar) {
                 reserva.setEstado("Confirmada");
+                if ("CANCELADA".equalsIgnoreCase(reserva.getEstadoEstadia())
+                        || "RECHAZADA".equalsIgnoreCase(reserva.getEstadoEstadia())) {
+                    reserva.setEstadoEstadia("PENDIENTE");
+                }
                 reservaRepo.save(reserva);
                 auditLogService.registrarActual("PAGO_APROBADO", "reservas/" + reserva.getCodigo(),
                         String.format("%s S/ %.2f verificado (%s)", pago.getMetodo().toUpperCase(),
@@ -150,6 +158,14 @@ public class PagoService {
                         reserva.getCorreo(), reserva.getNombre(), reserva.getCodigo(),
                         pago.getVoucher(), pago.getMetodo(), pago.getMonto(), "APROBADO"
                 );
+            } else {
+                reserva.setEstado("Cancelada");
+                reserva.setEstadoEstadia("CANCELADA");
+                disponibilidadService.liberarFechasDeReserva(reserva.getCodigo());
+                reservaRepo.save(reserva);
+                auditLogService.registrarActual("PAGO_RECHAZADO", "reservas/" + reserva.getCodigo(),
+                        String.format("%s S/ %.2f rechazado (%s) - Reserva cancelada", pago.getMetodo().toUpperCase(),
+                                pago.getMonto() != null ? pago.getMonto() : 0.0, pago.getVoucher()), ip);
             }
         });
 

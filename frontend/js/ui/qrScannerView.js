@@ -1,7 +1,7 @@
 // SRP: Módulo del Escáner QR de Recepción (Check-in / Check-out, Cámara + USB + Conteo en Producción).
 
 import { API_RESERVAS, fetchAdmin } from '../core/apiClient.js';
-import { escapeHtml, formatearFechaHora, badgeEstadoEstadia, reproducirBeep, showToast } from '../core/utils.js';
+import { escapeHtml, formatearFechaHora, badgeEstadoEstadia, reproducirBeep, showToast, svgIcon } from '../core/utils.js';
 
 let qrScannerInst = null;
 let qrCamaraActiva = false;
@@ -86,8 +86,8 @@ export async function renderQrScanner() {
         <div id="qrReaderBox" class="qr-reader-box"></div>
 
         <div class="qr-cam-actions">
-          <button type="button" class="btn btn-primario" id="btnQrCamStart">📷 Activar Cámara QR</button>
-          <button type="button" class="btn-sm btn-cancelar" id="btnQrCamStop" style="display:none;padding:12px 20px;">⏹ Detener Cámara</button>
+          <button type="button" class="btn btn-primario btn-ico-inline" id="btnQrCamStart">${svgIcon('camera')} Activar Cámara QR</button>
+          <button type="button" class="btn-sm btn-cancelar btn-ico-inline" id="btnQrCamStop" style="display:none;padding:12px 20px;">${svgIcon('stop')} Detener Cámara</button>
         </div>
 
         <div class="qr-manual-box">
@@ -113,7 +113,7 @@ export async function renderQrScanner() {
             <h3>Huéspedes Alojados Ahora (In-House)</h3>
             <p class="qr-sub">Clientes actualmente dentro del hotel tras escanear Check-in.</p>
           </div>
-          <button type="button" class="btn-sm btn-confirmar" id="btnQrRefresh">↻ Actualizar</button>
+          <button type="button" class="btn-sm btn-confirmar btn-ico-inline" id="btnQrRefresh">${svgIcon('refresh')} Actualizar</button>
         </div>
         <div id="qrEnCasaList" class="qr-encasa-list"></div>
       </div>
@@ -125,7 +125,7 @@ export async function renderQrScanner() {
           <h3>Bitácora QR · Última Operación Aceptada</h3>
           <p class="qr-sub">Muestra el último Check-in o Check-out aceptado por cada reserva.</p>
         </div>
-        <button type="button" class="btn-sm btn-confirmar" id="btnQrExportCsv">⬇ Exportar CSV</button>
+        <button type="button" class="btn-sm btn-confirmar btn-ico-inline" id="btnQrExportCsv">${svgIcon('download')} Exportar CSV</button>
       </div>
       <div id="qrHistorialWrap"></div>
     </div>
@@ -220,20 +220,20 @@ function pintarHistorialQr(eventos) {
   }
   const filas = eventos.map(ev => `
     <tr>
-      <td>${escapeHtml(formatearFechaHora(ev.creadoEn))}</td>
-      <td><span class="badge-estadia ${ev.tipoEvento === 'CHECK_IN' ? 'in' : 'out'}">${ev.tipoEvento === 'CHECK_IN' ? 'CHECK-IN' : 'CHECK-OUT'}</span></td>
-      <td><b>${escapeHtml(ev.codigoReserva)}</b></td>
-      <td>${escapeHtml(ev.huespedNombre)}<br><small style="color:var(--text-muted)">Doc: ${escapeHtml(ev.huespedDni)}</small></td>
-      <td>${escapeHtml(ev.numeroHabitacion || '—')} <small>(${escapeHtml(ev.tipoHabitacion || '')})</small></td>
-      <td>${Number(ev.huespedes || 1)}</td>
-      <td>${escapeHtml(ev.operador || 'admin')}</td>
-      <td><span class="chip-metodo">${escapeHtml(ev.metodoEscaneo || 'QR')}</span></td>
+      <td data-label="Fecha / Hora">${escapeHtml(formatearFechaHora(ev.creadoEn))}</td>
+      <td data-label="Evento"><span class="badge-estadia ${ev.tipoEvento === 'CHECK_IN' ? 'in' : 'out'}">${ev.tipoEvento === 'CHECK_IN' ? 'CHECK-IN' : 'CHECK-OUT'}</span></td>
+      <td data-label="Reserva"><b>${escapeHtml(ev.codigoReserva)}</b></td>
+      <td data-label="Huésped">${escapeHtml(ev.huespedNombre)}<br><small style="color:var(--text-muted)">Doc: ${escapeHtml(ev.huespedDni)}</small></td>
+      <td data-label="Habitación">${escapeHtml(ev.numeroHabitacion || '—')} <small>(${escapeHtml(ev.tipoHabitacion || '')})</small></td>
+      <td data-label="Pers.">${Number(ev.huespedes || 1)}</td>
+      <td data-label="Operador">${escapeHtml(ev.operador || 'admin')}</td>
+      <td data-label="Método"><span class="chip-metodo">${escapeHtml(ev.metodoEscaneo || 'QR')}</span></td>
     </tr>
   `).join('');
 
   wrap.innerHTML = `
     <div class="tabla-wrap">
-      <table class="tabla">
+      <table class="tabla tabla-responsive-cards">
         <thead>
           <tr><th>Fecha / Hora (Perú)</th><th>Evento</th><th>Reserva</th><th>Huésped</th><th>Habitación</th><th>Pers.</th><th>Operador</th><th>Método</th></tr>
         </thead>
@@ -282,7 +282,7 @@ async function prevalidarQrBackend(codigoQr, metodoEscaneo) {
       <div class="qr-preview-card ${data.bloqueado ? 'blocked' : ''}">
         <div class="qr-preview-top">
           <b>${escapeHtml(r.nombre)}</b>
-          ${badgeEstadoEstadia(r.estadoEstadia)}
+          ${badgeEstadoEstadia(r.estadoEstadia, r.estado)}
         </div>
         <p>${escapeHtml(r.codigo)} · Doc: ${escapeHtml(r.dni)} ${r.documentoVerificado ? '<span class="badge-verif">✓ Verificado</span>' : ''} · Hab: <b>${escapeHtml(r.numeroHabitacion || 'Sin asignar')}</b> (${escapeHtml(r.tipoHabitacion)})</p>
         <p>Fechas: ${escapeHtml(r.fechaEntrada)} → ${escapeHtml(r.fechaSalida)} · Estado reserva: <b>${escapeHtml(r.estado)}</b></p>

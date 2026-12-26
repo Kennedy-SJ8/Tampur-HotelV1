@@ -1,7 +1,7 @@
 // SRP + OCP: Plano Arquitectónico Interactivo por Pisos (1–4) con Ala Norte, Pasillo Central y Ala Sur.
 // Reutilizable tanto en la Web Pública (selección de habitación) como en el Backoffice Admin (operación).
 
-import { escapeHtml } from '../core/utils.js';
+import { escapeHtml, svgIcon } from '../core/utils.js';
 import { PISOS_META, formatearPrecio } from '../services/hotelCatalog.js';
 
 const TIPO_CLASS = {
@@ -48,8 +48,8 @@ export function createFloorPlanController({ containerId, mode = 'public', onSele
           </div>
           <div class="arch-room-vista">${vistaSafe}</div>
           <div class="arch-room-specs">
-            <span>📐 ${areaTxt}</span>
-            <span>👤 ${capTxt}</span>
+            <span class="ico-spec">${svgIcon('ruler')} ${areaTxt}</span>
+            <span class="ico-spec">${svgIcon('user')} ${capTxt}</span>
           </div>
           <p class="arch-room-desc">${escapeHtml(h.descripcion || '')}</p>
           <div class="arch-room-foot">
@@ -63,14 +63,14 @@ export function createFloorPlanController({ containerId, mode = 'public', onSele
 
     // Modo Admin (operativo completo)
     const limpBadge = h.limpieza === 'limpiada'
-      ? '<span class="arch-limp ok" title="Limpiada hoy">✓ Limpia</span>'
+      ? `<span class="arch-limp ok btn-ico-inline" title="Limpiada hoy">${svgIcon('check')} Limpia</span>`
       : h.limpieza === 'pendiente'
-        ? '<span class="arch-limp pend" title="Pendiente de limpieza">🧹 Limpiar</span>'
+        ? `<span class="arch-limp pend btn-ico-inline" title="Pendiente de limpieza">${svgIcon('sparkles')} Limpiar</span>`
         : '';
 
     const huespedHtml = h.huespedActual
       ? `<div class="arch-guest-box">
-           <span class="arch-guest-name">👤 ${escapeHtml(h.huespedActual)}</span>
+           <span class="arch-guest-name btn-ico-inline">${svgIcon('user')} ${escapeHtml(h.huespedActual)}</span>
            <span class="arch-guest-meta">${escapeHtml(h.codigoReservaActual || '')}${h.estadoEstadiaActual === 'CHECKED_IN' ? ' · <b>QR In-House</b>' : ''}</span>
          </div>`
       : `<div class="arch-guest-empty">${vistaSafe} · ${areaTxt}</div>`;
@@ -91,10 +91,10 @@ export function createFloorPlanController({ containerId, mode = 'public', onSele
         </div>
         <div class="arch-state-bar">
           <select class="arch-state-select st-${estadoSafe}" data-status-room="${idSafe}" aria-label="Estado habitación ${idSafe}">
-            <option value="Libre" ${estadoSafe === 'Libre' ? 'selected' : ''}>🟢 Libre</option>
-            <option value="Ocupada" ${estadoSafe === 'Ocupada' ? 'selected' : ''}>🔴 Ocupada</option>
-            <option value="Limpieza" ${estadoSafe === 'Limpieza' ? 'selected' : ''}>🟡 Limpieza</option>
-            <option value="Mantenimiento" ${estadoSafe === 'Mantenimiento' ? 'selected' : ''}>⚫ Mantenimiento</option>
+            <option value="Libre" ${estadoSafe === 'Libre' ? 'selected' : ''}>Libre</option>
+            <option value="Ocupada" ${estadoSafe === 'Ocupada' ? 'selected' : ''}>Ocupada</option>
+            <option value="Limpieza" ${estadoSafe === 'Limpieza' ? 'selected' : ''}>Limpieza</option>
+            <option value="Mantenimiento" ${estadoSafe === 'Mantenimiento' ? 'selected' : ''}>Mantenimiento</option>
           </select>
         </div>
       </article>`;
@@ -125,9 +125,9 @@ export function createFloorPlanController({ containerId, mode = 'public', onSele
         ` : ''}
 
         <div class="arch-corridor">
-          <span class="corridor-node">🪜 Escaleras</span>
+          <span class="corridor-node btn-ico-inline">${svgIcon('stairs')} Escaleras</span>
           <span class="corridor-line">PASILLO CENTRAL · PISO ${pisoNum}</span>
-          <span class="corridor-node">🛗 Ascensor</span>
+          <span class="corridor-node btn-ico-inline">${svgIcon('elevator')} Ascensor</span>
         </div>
 
         ${sur.length ? `

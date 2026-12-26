@@ -1,4 +1,42 @@
-// SRP: Utilidades puras de formateo, sanitización XSS, audio y notificaciones Toast.
+// SRP: Utilidades puras de formateo, sanitización XSS, íconos SVG profesionales, audio y Toast.
+
+const SVG_BASE = 'class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+
+const SVG_PATHS = {
+  search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/>',
+  qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM19 14h2v2h-2zM14 19h2v2h-2zM18 18h3v3h-3z"/>',
+  receipt: '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z"/><path d="M8 7h8M8 11h8M8 15h5"/>',
+  check: '<polyline points="20 6 9 17 4 12"/>',
+  checkCircle: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
+  checkDouble: '<path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/>',
+  x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+  ban: '<circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/>',
+  trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
+  camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
+  stop: '<rect x="5" y="5" width="14" height="14" rx="2"/>',
+  refresh: '<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+  rotate: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><polyline points="21 3 21 8 16 8"/>',
+  expand: '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>',
+  zoomIn: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/>',
+  zoomOut: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/>',
+  user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  ruler: '<path d="M21.3 8.7 8.7 21.3a1 1 0 0 1-1.4 0l-4.6-4.6a1 1 0 0 1 0-1.4L15.3 2.7a1 1 0 0 1 1.4 0l4.6 4.6a1 1 0 0 1 0 1.4z"/><path d="m14.5 6.5 2 2M11.5 9.5l2 2M8.5 12.5l2 2"/>',
+  sparkles: '<path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+  stairs: '<path d="M4 20h4v-4h4v-4h4V8h4"/>',
+  elevator: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="m9 11 3-3 3 3M9 14l3 3 3-3"/>',
+  printer: '<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
+  info: '<circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
+  alert: '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>'
+};
+
+export function svgIcon(name, extraClass = '') {
+  const path = SVG_PATHS[name] || '';
+  if (!path) return '';
+  const cls = extraClass ? `ui-ico ${extraClass}` : 'ui-ico';
+  return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+}
 
 export function escapeHtml(val) {
   if (val === null || val === undefined) return '';
@@ -31,11 +69,19 @@ export function construirUrlPase(qrToken) {
   return `${base}?pase=${encodeURIComponent(qrToken)}`;
 }
 
-export function badgeEstadoEstadia(estadoEstadia) {
+export function badgeEstadoEstadia(estadoEstadia, estadoReserva = '') {
   const est = (estadoEstadia || 'PENDIENTE').toUpperCase();
-  if (est === 'CHECKED_IN') return '<span class="badge-estadia in">✓ Alojado (Check-in)</span>';
-  if (est === 'CHECKED_OUT') return '<span class="badge-estadia out">✔ Finalizado (Check-out)</span>';
-  return '<span class="badge-estadia pend">⏳ Pendiente de Check-in</span>';
+  const resEst = (estadoReserva || '').toUpperCase();
+  if (resEst === 'CANCELADA' || est === 'CANCELADA' || est === 'RECHAZADA') {
+    return `<span class="badge-estadia canc">${svgIcon('ban')} Cancelada · Sin Check-in</span>`;
+  }
+  if (est === 'CHECKED_IN') {
+    return `<span class="badge-estadia in">${svgIcon('checkCircle')} Alojado (Check-in)</span>`;
+  }
+  if (est === 'CHECKED_OUT') {
+    return `<span class="badge-estadia out">${svgIcon('checkDouble')} Finalizado (Check-out)</span>`;
+  }
+  return `<span class="badge-estadia pend">${svgIcon('clock')} Pendiente de Check-in</span>`;
 }
 
 export function reproducirBeep(exito = true) {
@@ -66,7 +112,7 @@ export function showToast(mensaje, tipo = 'info', duracion = 3600) {
   }
   const toast = document.createElement('div');
   toast.className = `toast-item toast-${tipo}`;
-  const ico = tipo === 'ok' ? '✓' : tipo === 'err' ? '✕' : tipo === 'warn' ? '!' : 'i';
+  const ico = tipo === 'ok' ? svgIcon('check') : tipo === 'err' ? svgIcon('x') : tipo === 'warn' ? svgIcon('alert') : svgIcon('info');
   toast.innerHTML = `<span class="toast-ico">${ico}</span><span class="toast-msg">${escapeHtml(mensaje)}</span>`;
   cont.appendChild(toast);
   requestAnimationFrame(() => toast.classList.add('visible'));

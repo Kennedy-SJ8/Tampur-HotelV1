@@ -2,7 +2,7 @@
 // y Panel de Seguridad RBAC (Usuarios BCrypt + Bitácora de Auditoría).
 
 import { API_BACKOFFICE, fetchAdmin, getAdminProfile } from '../core/apiClient.js';
-import { escapeHtml, formatearFechaHora, showToast } from '../core/utils.js';
+import { escapeHtml, formatearFechaHora, showToast, svgIcon } from '../core/utils.js';
 
 export async function renderDashboardEjecutivo() {
   document.getElementById('dashTitulo').textContent = 'Dashboard Ejecutivo · Analítica Hotelera';
@@ -59,7 +59,7 @@ export async function renderDashboardEjecutivo() {
               <h3>Ocupación en Vivo por Piso</h3>
               <p class="qr-sub">Distribución real de las 20 habitaciones (Pisos 1–4).</p>
             </div>
-            <button type="button" class="btn-sm btn-confirmar" id="btnExportarCsvBackend">⬇ Exportar Reservas CSV</button>
+            <button type="button" class="btn-sm btn-confirmar btn-ico-inline" id="btnExportarCsvBackend">${svgIcon('download')} Exportar Reservas CSV</button>
           </div>
           ${pisosHtml}
         </div>
@@ -156,15 +156,15 @@ export async function renderSeguridadAdmin() {
         </div>
       </div>
       <div class="tabla-wrap">
-        <table class="tabla">
+        <table class="tabla tabla-responsive-cards">
           <thead>
             <tr><th>Rol</th><th>Dashboard &amp; Caja</th><th>Check-in/Out QR</th><th>Reservas</th><th>Calendario &amp; Plano</th><th>Limpieza</th><th>Tarifas / Usuarios / Auditoría</th></tr>
           </thead>
           <tbody>
-            <tr><td><span class="badge-estadia in">SUPERADMIN</span></td><td>Total + CSV</td><td>Total</td><td>Total + Eliminar</td><td>Total</td><td>Total</td><td><b>Control Total</b></td></tr>
-            <tr><td><span class="badge-estadia out">RECEPCION</span></td><td>—</td><td>Escanear In/Out</td><td>Confirmar / Cancelar / Hab.</td><td>Total</td><td>Supervisión</td><td>Solo mi contraseña</td></tr>
-            <tr><td><span class="badge-estadia pend">CAJA</span></td><td>Total + CSV</td><td>—</td><td>Solo lectura</td><td>—</td><td>—</td><td>Solo mi contraseña</td></tr>
-            <tr><td><span class="chip-metodo">HOUSEKEEPING</span></td><td>—</td><td>—</td><td>—</td><td>Solo Plano</td><td>Iniciar / Completar</td><td>Solo mi contraseña</td></tr>
+            <tr><td data-label="Rol"><span class="badge-estadia in">SUPERADMIN</span></td><td data-label="Dashboard & Caja">Total + CSV</td><td data-label="Check-in/Out QR">Total</td><td data-label="Reservas">Total + Eliminar</td><td data-label="Calendario & Plano">Total</td><td data-label="Limpieza">Total</td><td data-label="Tarifas / Usuarios"><b>Control Total</b></td></tr>
+            <tr><td data-label="Rol"><span class="badge-estadia out">RECEPCION</span></td><td data-label="Dashboard & Caja">—</td><td data-label="Check-in/Out QR">Escanear In/Out</td><td data-label="Reservas">Confirmar / Cancelar / Hab.</td><td data-label="Calendario & Plano">Total</td><td data-label="Limpieza">Supervisión</td><td data-label="Tarifas / Usuarios">Solo mi contraseña</td></tr>
+            <tr><td data-label="Rol"><span class="badge-estadia pend">CAJA</span></td><td data-label="Dashboard & Caja">Total + CSV</td><td data-label="Check-in/Out QR">—</td><td data-label="Reservas">Solo lectura</td><td data-label="Calendario & Plano">—</td><td data-label="Limpieza">—</td><td data-label="Tarifas / Usuarios">Solo mi contraseña</td></tr>
+            <tr><td data-label="Rol"><span class="chip-metodo">HOUSEKEEPING</span></td><td data-label="Dashboard & Caja">—</td><td data-label="Check-in/Out QR">—</td><td data-label="Reservas">—</td><td data-label="Calendario & Plano">Solo Plano</td><td data-label="Limpieza">Iniciar / Completar</td><td data-label="Tarifas / Usuarios">Solo mi contraseña</td></tr>
           </tbody>
         </table>
       </div>
@@ -231,16 +231,16 @@ async function cargarUsuariosYAuditoria() {
     if (usrWrap && resUsr.ok) {
       const usuarios = await resUsr.json();
       usrWrap.innerHTML = `
-        <div class="tabla-wrap"><table class="tabla">
+        <div class="tabla-wrap"><table class="tabla tabla-responsive-cards">
           <thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Estado</th><th>Último Acceso</th><th>Acción</th></tr></thead>
           <tbody>${usuarios.map(u => `
             <tr>
-              <td><b>${escapeHtml(u.usuario)}</b></td>
-              <td>${escapeHtml(u.nombre)}</td>
-              <td><span class="badge-estadia ${u.rol === 'SUPERADMIN' ? 'in' : 'out'}">${escapeHtml(u.rol)}</span></td>
-              <td><span class="estado ${u.activo ? 'Confirmada' : 'Cancelada'}">${u.activo ? 'Activo' : 'Inactivo'}</span></td>
-              <td>${escapeHtml(formatearFechaHora(u.ultimoAcceso))}</td>
-              <td><button class="btn-sm ${u.activo ? 'btn-cancelar' : 'btn-confirmar'}" data-toggle-usr="${escapeHtml(u.id)}" data-next-activo="${!u.activo}">${u.activo ? 'Desactivar' : 'Activar'}</button></td>
+              <td data-label="Usuario"><b>${escapeHtml(u.usuario)}</b></td>
+              <td data-label="Nombre">${escapeHtml(u.nombre)}</td>
+              <td data-label="Rol"><span class="badge-estadia ${u.rol === 'SUPERADMIN' ? 'in' : 'out'}">${escapeHtml(u.rol)}</span></td>
+              <td data-label="Estado"><span class="estado ${u.activo ? 'Confirmada' : 'Cancelada'}">${u.activo ? 'Activo' : 'Inactivo'}</span></td>
+              <td data-label="Último Acceso">${escapeHtml(formatearFechaHora(u.ultimoAcceso))}</td>
+              <td data-label="Acción" class="td-acciones"><button class="btn-sm ${u.activo ? 'btn-cancelar' : 'btn-confirmar'}" data-toggle-usr="${escapeHtml(u.id)}" data-next-activo="${!u.activo}">${u.activo ? 'Desactivar' : 'Activar'}</button></td>
             </tr>`).join('')}
           </tbody>
         </table></div>`;
@@ -262,17 +262,17 @@ async function cargarUsuariosYAuditoria() {
     if (audWrap && resAud.ok) {
       const logs = await resAud.json();
       audWrap.innerHTML = `
-        <div class="tabla-wrap"><table class="tabla">
+        <div class="tabla-wrap"><table class="tabla tabla-responsive-cards">
           <thead><tr><th>Fecha / Hora (Perú)</th><th>Usuario</th><th>Rol</th><th>Acción</th><th>Recurso</th><th>Detalle</th><th>IP</th></tr></thead>
           <tbody>${logs.map(l => `
             <tr>
-              <td>${escapeHtml(formatearFechaHora(l.creadoEn))}</td>
-              <td><b>${escapeHtml(l.usuario)}</b></td>
-              <td>${escapeHtml(l.rol || '')}</td>
-              <td><span class="chip-metodo">${escapeHtml(l.accion)}</span></td>
-              <td>${escapeHtml(l.recurso || '—')}</td>
-              <td>${escapeHtml(l.detalle || '—')}</td>
-              <td><small>${escapeHtml(l.ip || '—')}</small></td>
+              <td data-label="Fecha / Hora">${escapeHtml(formatearFechaHora(l.creadoEn))}</td>
+              <td data-label="Usuario"><b>${escapeHtml(l.usuario)}</b></td>
+              <td data-label="Rol">${escapeHtml(l.rol || '')}</td>
+              <td data-label="Acción"><span class="chip-metodo">${escapeHtml(l.accion)}</span></td>
+              <td data-label="Recurso">${escapeHtml(l.recurso || '—')}</td>
+              <td data-label="Detalle">${escapeHtml(l.detalle || '—')}</td>
+              <td data-label="IP"><small>${escapeHtml(l.ip || '—')}</small></td>
             </tr>`).join('')}
           </tbody>
         </table></div>`;
