@@ -62,6 +62,17 @@ function notificar() { listeners.forEach(fn => { try { fn(); } catch (e) {} }); 
 const CATALOGO_CACHE_KEY = 'tampur_catalogo_cache_v1';
 const CATALOGO_TTL_MS = 5 * 60 * 1000; // 5 minutos (Stale-While-Revalidate)
 
+function puedeUsarCacheRendimiento() {
+  try {
+    const raw = localStorage.getItem('tampur_cookie_consent_v2');
+    if (!raw) return true;
+    const parsed = JSON.parse(raw);
+    return parsed.rendimiento !== false;
+  } catch (e) {
+    return true;
+  }
+}
+
 export function cargarTarifasLocales() {
   try {
     const raw = localStorage.getItem('tampur_tarifas');
@@ -72,9 +83,11 @@ export function cargarTarifasLocales() {
       if (parsed.queen != null) TARIFAS.queen = parsed.queen;
       if (parsed.king != null) TARIFAS.king = parsed.king;
     }
-    const cachedCatalog = JSON.parse(localStorage.getItem(CATALOGO_CACHE_KEY) || 'null');
-    if (cachedCatalog && Array.isArray(cachedCatalog.rooms) && cachedCatalog.rooms.length >= 16) {
-      habitacionesActuales = cachedCatalog.rooms;
+    if (puedeUsarCacheRendimiento()) {
+      const cachedCatalog = JSON.parse(localStorage.getItem(CATALOGO_CACHE_KEY) || 'null');
+      if (cachedCatalog && Array.isArray(cachedCatalog.rooms) && cachedCatalog.rooms.length >= 16) {
+        habitacionesActuales = cachedCatalog.rooms;
+      }
     }
   } catch (e) {}
   sincronizarPreciosEnHabitaciones();
@@ -89,7 +102,7 @@ function sincronizarPreciosEnHabitaciones() {
 
 export async function sincronizarHabitacionesDesdeServidor(forzar = false) {
   try {
-    if (!forzar) {
+    if (!forzar && puedeUsarCacheRendimiento()) {
       const cached = JSON.parse(localStorage.getItem(CATALOGO_CACHE_KEY) || 'null');
       if (cached && Array.isArray(cached.rooms) && Date.now() - Number(cached.t || 0) < CATALOGO_TTL_MS) {
         habitacionesActuales = cached.rooms;
@@ -128,7 +141,9 @@ export async function sincronizarHabitacionesDesdeServidor(forzar = false) {
             descripcion: r.descripcion || base.descripcion || ''
           };
         }).sort((a, b) => a.piso - b.piso || a.numero - b.numero);
-        localStorage.setItem(CATALOGO_CACHE_KEY, JSON.stringify({ rooms: habitacionesActuales, t: Date.now() }));
+        if (puedeUsarCacheRendimiento()) {
+          localStorage.setItem(CATALOGO_CACHE_KEY, JSON.stringify({ rooms: habitacionesActuales, t: Date.now() }));
+        }
       } else {
         sincronizarPreciosEnHabitaciones();
       }

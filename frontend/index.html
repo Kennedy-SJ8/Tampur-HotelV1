@@ -612,6 +612,8 @@
       <span>·</span>
       <a href="#" onclick="abrirLegal('cookies');return false">Cookies</a>
       <span>·</span>
+      <a href="#" onclick="abrirConfigCookies();return false">Configurar Cookies</a>
+      <span>·</span>
       <a href="#" onclick="abrirLegal('reclamaciones');return false" class="link-reclamaciones">Libro de Reclamaciones</a>
     </div>
     <div class="legal">
@@ -940,10 +942,57 @@
   </div>
 </div>
 
-<!-- ======================= BANNER DISCRETO DE COOKIES Y PRIVACIDAD ======================= -->
-<div class="cookie-banner" id="cookieBanner" role="dialog" aria-label="Aviso de cookies y privacidad">
-  <p>Usamos almacenamiento técnico esencial para recordar tu idioma, moneda y acelerar la carga. Al continuar aceptas nuestra <a href="#" onclick="event.preventDefault();abrirLegal('privacidad')">Política de Privacidad</a> y <a href="#" onclick="event.preventDefault();abrirLegal('cookies')">Cookies</a>.</p>
-  <button type="button" class="btn-sm btn-confirmar" onclick="aceptarCookiesBanner()">Entendido</button>
+<!-- ======================= GESTOR PROFESIONAL DE COOKIES Y PRIVACIDAD ======================= -->
+<div class="cookie-banner" id="cookieBanner" role="dialog" aria-label="Preferencias de cookies y privacidad">
+  <div class="cookie-head">
+    <div class="cookie-ico">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+    </div>
+    <div>
+      <h4>Tu privacidad en Hotel Támpur</h4>
+      <p>Usamos almacenamiento técnico y cookies para operar tus reservas con seguridad, recordar tus preferencias y acelerar la carga. Consulta nuestra <a href="#" onclick="event.preventDefault();abrirLegal('privacidad')">Política de Privacidad</a> y <a href="#" onclick="event.preventDefault();abrirLegal('cookies')">Cookies</a>.</p>
+    </div>
+  </div>
+
+  <div class="cookie-prefs-panel" id="cookiePrefsPanel" style="display:none;">
+    <div class="cookie-pref-row">
+      <div>
+        <b>Estrictamente necesarias</b>
+        <span>Seguridad, proceso de reserva directa y sesión.</span>
+      </div>
+      <span class="cookie-always-on">Siempre activas</span>
+    </div>
+    <label class="cookie-pref-row" for="ckPref">
+      <div>
+        <b>Preferencias de experiencia</b>
+        <span>Recuerda tu idioma (ES/EN), moneda y tema claro/oscuro.</span>
+      </div>
+      <span class="cookie-switch">
+        <input type="checkbox" id="ckPref" checked>
+        <i></i>
+      </span>
+    </label>
+    <label class="cookie-pref-row" for="ckPerf">
+      <div>
+        <b>Rendimiento y caché rápida</b>
+        <span>Guarda temporalmente habitaciones y tasas de cambio para carga instantánea.</span>
+      </div>
+      <span class="cookie-switch">
+        <input type="checkbox" id="ckPerf" checked>
+        <i></i>
+      </span>
+    </label>
+  </div>
+
+  <div class="cookie-actions" id="cookieActionsMain">
+    <button type="button" class="btn-sm btn-eliminar" onclick="rechazarCookiesOpcionales()">Solo esenciales</button>
+    <button type="button" class="btn-sm btn-eliminar" onclick="togglePersonalizarCookies()">Personalizar</button>
+    <button type="button" class="btn btn-primario cookie-btn-accept" onclick="aceptarTodasCookies()">Aceptar todas</button>
+  </div>
+  <div class="cookie-actions" id="cookieActionsCustom" style="display:none;">
+    <button type="button" class="btn-sm btn-eliminar" onclick="rechazarCookiesOpcionales()">Solo esenciales</button>
+    <button type="button" class="btn btn-primario cookie-btn-accept" onclick="guardarPreferenciasCookies()">Guardar preferencias</button>
+  </div>
 </div>
 
 <!-- ======================= PANEL ADMINISTRATIVO ======================= -->

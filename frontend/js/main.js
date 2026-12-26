@@ -55,7 +55,11 @@ import {
   cerrarLegal,
   cambiarTabLegal,
   enviarReclamoVirtual,
-  aceptarCookiesBanner,
+  aceptarTodasCookies,
+  rechazarCookiesOpcionales,
+  togglePersonalizarCookies,
+  guardarPreferenciasCookies,
+  abrirConfigCookies,
   initLegalListeners
 } from './ui/legalModal.js';
 import { showToast } from './core/utils.js';
@@ -97,7 +101,11 @@ Object.assign(window, {
   cerrarLegal,
   cambiarTabLegal,
   enviarReclamoVirtual,
-  aceptarCookiesBanner
+  aceptarTodasCookies,
+  rechazarCookiesOpcionales,
+  togglePersonalizarCookies,
+  guardarPreferenciasCookies,
+  abrirConfigCookies
 });
 
 // Navbar & Scroll reveal (con drawer móvil opaco + backdrop sin superposición)
