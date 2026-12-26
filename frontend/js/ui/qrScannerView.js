@@ -6,9 +6,57 @@ import { exportarReporteExcelProfesional } from '../services/excelReportService.
 
 let qrScannerInst = null;
 let qrCamaraActiva = false;
+let qrCamaraIniciando = false;
 let qrUltimoTexto = '';
 let qrUltimoTs = 0;
+let qrFallosLectura = 0;
 let qrHistorialCache = [];
+const MAX_INTENTOS_CAMARA = 3; // 1 intento inicial + 2 reintentos
+
+function actualizarBotonesCamara() {
+  const btnStart = document.getElementById('btnQrCamStart');
+  const btnStop = document.getElementById('btnQrCamStop');
+  if (btnStart) {
+    btnStart.classList.toggle('qr-cam-hidden', qrCamaraActiva);
+    btnStart.disabled = qrCamaraIniciando;
+  }
+  if (btnStop) {
+    btnStop.classList.toggle('qr-cam-hidden', !qrCamaraActiva);
+  }
+}
+
+function pintarEstadoIdleCamara() {
+  const readerEl = document.getElementById('qrReaderBox');
+  if (!readerEl || qrCamaraActiva) return;
+  readerEl.innerHTML = `<div class="qr-reader-idle">${svgIcon('camera')}<span>Cámara desactivada · Presione <b>Activar Cámara QR</b> para escanear</span></div>`;
+}
+
+function cambiarASoloManual(motivo) {
+  const camWrap = document.getElementById('qrCameraSection');
+  const statusEl = document.getElementById('qrScanFeedback');
+  const manualBox = document.querySelector('.qr-manual-box');
+  const inp = document.getElementById('qrManualInput');
+  if (camWrap) camWrap.classList.add('qr-cam-hidden');
+  if (manualBox) manualBox.classList.add('manual-focus-ring');
+  if (statusEl) {
+    statusEl.innerHTML = `
+      <div class="qr-alert warn">
+        <b>Modo solo ingreso manual activado:</b> ${escapeHtml(motivo)}
+        <div style="margin-top:8px;">
+          <button type="button" class="btn-sm btn-eliminar btn-ico-inline" id="btnReactivarCamara">${svgIcon('camera')} Volver a intentar con cámara</button>
+        </div>
+      </div>`;
+    document.getElementById('btnReactivarCamara')?.addEventListener('click', () => {
+      qrFallosLectura = 0;
+      if (camWrap) camWrap.classList.remove('qr-cam-hidden');
+      if (manualBox) manualBox.classList.remove('manual-focus-ring');
+      pintarEstadoIdleCamara();
+      actualizarBotonesCamara();
+      iniciarCamaraQr();
+    });
+  }
+  inp?.focus();
+}
 
 export async function detenerCamaraQr() {
   if (qrScannerInst && qrCamaraActiva) {
@@ -18,49 +66,82 @@ export async function detenerCamaraQr() {
     } catch (e) {}
   }
   qrCamaraActiva = false;
+  qrCamaraIniciando = false;
   qrScannerInst = null;
-  const btnStart = document.getElementById('btnQrCamStart');
-  const btnStop = document.getElementById('btnQrCamStop');
-  if (btnStart) btnStart.style.display = 'inline-flex';
-  if (btnStop) btnStop.style.display = 'none';
+  actualizarBotonesCamara();
+  pintarEstadoIdleCamara();
 }
 
 export async function iniciarCamaraQr() {
+  if (qrCamaraIniciando || qrCamaraActiva) return;
   const readerEl = document.getElementById('qrReaderBox');
   const statusEl = document.getElementById('qrScanFeedback');
   if (!readerEl) return;
+
   if (typeof window.Html5Qrcode === 'undefined') {
-    if (statusEl) statusEl.innerHTML = '<div class="qr-alert err">La librería de cámara QR no pudo cargarse. Use el ingreso manual o lector USB.</div>';
+    cambiarASoloManual('No se pudo cargar el módulo de cámara. Escriba el código TMP-XXXXXX manualmente o use un lector USB.');
     return;
   }
 
-  await detenerCamaraQr();
-  qrScannerInst = new window.Html5Qrcode('qrReaderBox');
-  const btnStart = document.getElementById('btnQrCamStart');
-  const btnStop = document.getElementById('btnQrCamStop');
+  qrCamaraIniciando = true;
+  qrFallosLectura = 0;
+  actualizarBotonesCamara();
 
+  const esperar = ms => new Promise(r => setTimeout(r, ms));
+  let camarasDisponibles = [];
   try {
-    await qrScannerInst.start(
-      { facingMode: 'environment' },
-      { fps: 10, qrbox: { width: 240, height: 240 } },
-      decodedText => {
-        const ahora = Date.now();
-        if (decodedText === qrUltimoTexto && ahora - qrUltimoTs < 3000) return;
-        qrUltimoTexto = decodedText;
-        qrUltimoTs = ahora;
-        procesarLecturaQr(decodedText, 'QR_CAMARA');
-      },
-      () => {}
-    );
-    qrCamaraActiva = true;
-    if (btnStart) btnStart.style.display = 'none';
-    if (btnStop) btnStop.style.display = 'inline-flex';
-  } catch (err) {
-    qrCamaraActiva = false;
-    if (statusEl) {
-      statusEl.innerHTML = `<div class="qr-alert err">No se pudo acceder a la cámara (${escapeHtml(err?.message || 'permiso denegado')}). Puede usar lector USB o ingreso manual.</div>`;
+    camarasDisponibles = await window.Html5Qrcode.getCameras();
+  } catch (e) {
+    camarasDisponibles = [];
+  }
+
+  const configuraciones = [
+    { facingMode: 'environment' },
+    camarasDisponibles[0]?.id || { facingMode: 'user' },
+    camarasDisponibles[1]?.id || { facingMode: 'environment' }
+  ];
+
+  let ultimoError = '';
+  for (let intento = 1; intento <= MAX_INTENTOS_CAMARA; intento++) {
+    try {
+      if (statusEl) {
+        statusEl.innerHTML = `<div class="qr-alert info">${intento === 1
+          ? 'Iniciando cámara QR...'
+          : `No se reconoció la cámara. Reintentando automáticamente (intento ${intento} de ${MAX_INTENTOS_CAMARA})...`}</div>`;
+      }
+      readerEl.innerHTML = '';
+      qrScannerInst = new window.Html5Qrcode('qrReaderBox');
+      await qrScannerInst.start(
+        configuraciones[intento - 1],
+        { fps: 10, qrbox: { width: 240, height: 240 } },
+        decodedText => {
+          const ahora = Date.now();
+          if (decodedText === qrUltimoTexto && ahora - qrUltimoTs < 2800) return;
+          qrUltimoTexto = decodedText;
+          qrUltimoTs = ahora;
+          procesarLecturaQr(decodedText, 'QR_CAMARA');
+        },
+        () => {}
+      );
+      qrCamaraActiva = true;
+      qrCamaraIniciando = false;
+      actualizarBotonesCamara();
+      if (statusEl) statusEl.innerHTML = '<div class="qr-alert ok">Cámara activa. Apunte al código QR del huésped.</div>';
+      return;
+    } catch (err) {
+      ultimoError = err?.message || 'cámara no disponible o permiso denegado';
+      try { await qrScannerInst?.clear(); } catch (e) {}
+      qrScannerInst = null;
+      if (intento < MAX_INTENTOS_CAMARA) {
+        await esperar(850);
+      }
     }
   }
+
+  qrCamaraActiva = false;
+  qrCamaraIniciando = false;
+  actualizarBotonesCamara();
+  cambiarASoloManual(`No se pudo activar la cámara tras ${MAX_INTENTOS_CAMARA} intentos (${ultimoError}). Ingrese el código manualmente o use lector USB.`);
 }
 
 export async function renderQrScanner() {
@@ -84,11 +165,15 @@ export async function renderQrScanner() {
           </label>
         </div>
 
-        <div id="qrReaderBox" class="qr-reader-box"></div>
+        <div id="qrCameraSection">
+          <div id="qrReaderBox" class="qr-reader-box">
+            <div class="qr-reader-idle">${svgIcon('camera')}<span>Cámara desactivada · Presione <b>Activar Cámara QR</b> para escanear</span></div>
+          </div>
 
-        <div class="qr-cam-actions">
-          <button type="button" class="btn btn-primario btn-ico-inline" id="btnQrCamStart">${svgIcon('camera')} Activar Cámara QR</button>
-          <button type="button" class="btn-sm btn-cancelar btn-ico-inline" id="btnQrCamStop" style="display:none;padding:12px 20px;">${svgIcon('stop')} Detener Cámara</button>
+          <div class="qr-cam-actions">
+            <button type="button" class="btn btn-primario btn-ico-inline" id="btnQrCamStart">${svgIcon('camera')} Activar Cámara QR</button>
+            <button type="button" class="btn-sm btn-cancelar btn-ico-inline qr-cam-hidden" id="btnQrCamStop" style="padding:12px 20px;">${svgIcon('stop')} Detener Cámara</button>
+          </div>
         </div>
 
         <div class="qr-manual-box">
@@ -141,6 +226,8 @@ export async function renderQrScanner() {
   document.getElementById('btnQrRefresh')?.addEventListener('click', cargarDatosQrDashboard);
   document.getElementById('btnQrExportExcel')?.addEventListener('click', e => exportarReporteExcelProfesional(e.currentTarget));
   document.getElementById('btnQrExportCsv')?.addEventListener('click', exportarHistorialQrCsv);
+  qrFallosLectura = 0;
+  actualizarBotonesCamara();
 
   const inpManual = document.getElementById('qrManualInput');
   if (inpManual) {
@@ -283,9 +370,21 @@ async function prevalidarQrBackend(codigoQr, metodoEscaneo) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       reproducirBeep(false);
+      if (metodoEscaneo === 'QR_CAMARA' && res.status === 404) {
+        qrFallosLectura++;
+        if (qrFallosLectura >= MAX_INTENTOS_CAMARA) {
+          await detenerCamaraQr();
+          cambiarASoloManual(`No se reconoció el código QR tras ${MAX_INTENTOS_CAMARA} intentos. Escriba el código TMP-XXXXXX del huésped manualmente.`);
+        } else {
+          const restantes = MAX_INTENTOS_CAMARA - qrFallosLectura;
+          fb.innerHTML = `<div class="qr-alert warn">QR no reconocido (intento ${qrFallosLectura} de ${MAX_INTENTOS_CAMARA}). Intente enfocar nuevamente — ${restantes === 1 ? 'queda 1 intento' : `quedan ${restantes} intentos`} antes de pasar a ingreso manual.</div>`;
+        }
+        return;
+      }
       fb.innerHTML = `<div class="qr-alert err">${escapeHtml(data.error || 'QR inválido.')}</div>`;
       return;
     }
+    qrFallosLectura = 0;
     const r = data.reserva;
     reproducirBeep(data.valida);
     fb.innerHTML = `
@@ -360,10 +459,22 @@ export async function ejecutarEscaneoQrBackend(codigoQr, accion, metodoEscaneo, 
 
     if (!res.ok) {
       reproducirBeep(false);
+      if (metodoEscaneo === 'QR_CAMARA' && res.status === 404) {
+        qrFallosLectura++;
+        if (qrFallosLectura >= MAX_INTENTOS_CAMARA) {
+          await detenerCamaraQr();
+          cambiarASoloManual(`No se reconoció el código QR tras ${MAX_INTENTOS_CAMARA} intentos. Escriba el código TMP-XXXXXX del huésped manualmente.`);
+        } else if (fb) {
+          const restantes = MAX_INTENTOS_CAMARA - qrFallosLectura;
+          fb.innerHTML = `<div class="qr-alert warn">QR no reconocido (intento ${qrFallosLectura} de ${MAX_INTENTOS_CAMARA}). Enfoque nuevamente — ${restantes === 1 ? 'queda 1 intento' : `quedan ${restantes} intentos`} antes de habilitar solo ingreso manual.</div>`;
+        }
+        return;
+      }
       if (fb) fb.innerHTML = `<div class="qr-alert err">${escapeHtml(data.error || 'No se pudo registrar el escaneo.')}</div>`;
       return;
     }
 
+    qrFallosLectura = 0;
     reproducirBeep(true);
     showToast(data.mensaje || 'Escaneo registrado.', 'ok');
     const obsInp = document.getElementById('qrObservacionInput');
