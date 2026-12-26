@@ -277,7 +277,8 @@ function toggleIdioma() {
   localStorage.setItem('tampur_idioma', idiomaActual);
   document.getElementById('btnIdioma').textContent = idiomaActual === 'ES' ? 'EN' : 'ES';
   traducirPagina();
-  if (typeof renderAdminPanel === 'function') renderAdminPanel();
+  const dashAbierto = document.getElementById('adminDash')?.classList.contains('abierto');
+  if (dashAbierto && typeof renderAdminPanel === 'function') renderAdminPanel();
 }
 
 function traducirPagina() {

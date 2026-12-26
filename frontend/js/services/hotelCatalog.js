@@ -59,6 +59,9 @@ const listeners = new Set();
 export function suscribirCatalogo(fn) { listeners.add(fn); }
 function notificar() { listeners.forEach(fn => { try { fn(); } catch (e) {} }); }
 
+const CATALOGO_CACHE_KEY = 'tampur_catalogo_cache_v1';
+const CATALOGO_TTL_MS = 5 * 60 * 1000; // 5 minutos (Stale-While-Revalidate)
+
 export function cargarTarifasLocales() {
   try {
     const raw = localStorage.getItem('tampur_tarifas');
@@ -68,6 +71,10 @@ export function cargarTarifasLocales() {
       if (parsed.matrimonial != null) TARIFAS.matrimonial = parsed.matrimonial;
       if (parsed.queen != null) TARIFAS.queen = parsed.queen;
       if (parsed.king != null) TARIFAS.king = parsed.king;
+    }
+    const cachedCatalog = JSON.parse(localStorage.getItem(CATALOGO_CACHE_KEY) || 'null');
+    if (cachedCatalog && Array.isArray(cachedCatalog.rooms) && cachedCatalog.rooms.length >= 16) {
+      habitacionesActuales = cachedCatalog.rooms;
     }
   } catch (e) {}
   sincronizarPreciosEnHabitaciones();
@@ -80,8 +87,17 @@ function sincronizarPreciosEnHabitaciones() {
   });
 }
 
-export async function sincronizarHabitacionesDesdeServidor() {
+export async function sincronizarHabitacionesDesdeServidor(forzar = false) {
   try {
+    if (!forzar) {
+      const cached = JSON.parse(localStorage.getItem(CATALOGO_CACHE_KEY) || 'null');
+      if (cached && Array.isArray(cached.rooms) && Date.now() - Number(cached.t || 0) < CATALOGO_TTL_MS) {
+        habitacionesActuales = cached.rooms;
+        sincronizarPreciosEnHabitaciones();
+        notificar();
+        return habitacionesActuales;
+      }
+    }
     const res = await fetchWithTimeout(API_RESERVAS + '/api/habitaciones', {}, 12000);
     if (!res.ok) return habitacionesActuales;
     const rooms = await res.json();
@@ -112,6 +128,7 @@ export async function sincronizarHabitacionesDesdeServidor() {
             descripcion: r.descripcion || base.descripcion || ''
           };
         }).sort((a, b) => a.piso - b.piso || a.numero - b.numero);
+        localStorage.setItem(CATALOGO_CACHE_KEY, JSON.stringify({ rooms: habitacionesActuales, t: Date.now() }));
       } else {
         sincronizarPreciosEnHabitaciones();
       }

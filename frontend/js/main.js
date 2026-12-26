@@ -50,6 +50,14 @@ import {
   rotarLightbox,
   initAdminListeners
 } from './ui/adminDashboard.js';
+import {
+  abrirLegal,
+  cerrarLegal,
+  cambiarTabLegal,
+  enviarReclamoVirtual,
+  aceptarCookiesBanner,
+  initLegalListeners
+} from './ui/legalModal.js';
 import { showToast } from './core/utils.js';
 import { validarNombre, validarCorreo } from './core/validators.js';
 
@@ -84,15 +92,29 @@ Object.assign(window, {
   cerrarLightboxVoucher,
   zoomLightbox,
   resetLightbox,
-  rotarLightbox
+  rotarLightbox,
+  abrirLegal,
+  cerrarLegal,
+  cambiarTabLegal,
+  enviarReclamoVirtual,
+  aceptarCookiesBanner
 });
 
-// Navbar & Scroll reveal
+// Navbar & Scroll reveal (con drawer móvil opaco + backdrop sin superposición)
 const header = document.getElementById('header');
+const navEl = document.getElementById('nav');
+const navBackdrop = document.getElementById('navBackdrop');
+function setNavAbierto(abrir) {
+  navEl?.classList.toggle('abierto', abrir);
+  navBackdrop?.classList.toggle('abierto', abrir);
+  document.body.style.overflow = abrir ? 'hidden' : '';
+}
 window.addEventListener('scroll', () => header && header.classList.toggle('scrolled', window.scrollY > 40));
-document.getElementById('hamburguesa')?.addEventListener('click', () => document.getElementById('nav')?.classList.toggle('abierto'));
+document.getElementById('hamburguesa')?.addEventListener('click', () => setNavAbierto(!navEl?.classList.contains('abierto')));
+document.getElementById('btnCerrarNav')?.addEventListener('click', () => setNavAbierto(false));
+navBackdrop?.addEventListener('click', () => setNavAbierto(false));
 document.querySelectorAll('#nav a').forEach(a =>
-  a.addEventListener('click', () => document.getElementById('nav')?.classList.remove('abierto'))
+  a.addEventListener('click', () => setNavAbierto(false))
 );
 
 const obs = new IntersectionObserver(
@@ -232,8 +254,10 @@ document.getElementById('formConsulta')?.addEventListener('submit', e => {
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (document.getElementById('voucherLightbox')?.classList.contains('abierto')) cerrarLightboxVoucher();
+  else if (document.getElementById('modalLegal')?.classList.contains('abierto')) cerrarLegal();
   else if (document.getElementById('modalVoucherAdmin')?.classList.contains('abierto')) cerrarModalVoucher();
   else if (document.getElementById('modalPaseQr')?.classList.contains('abierto')) cerrarModalPase();
+  else if (navEl?.classList.contains('abierto')) setNavAbierto(false);
   else if (document.getElementById('adminDash')?.classList.contains('abierto')) salirAdmin();
   else if (document.getElementById('adminLogin')?.classList.contains('abierto')) cerrarAdmin();
   else if (document.getElementById('modalReserva')?.classList.contains('abierto')) cerrarModal();
@@ -298,6 +322,7 @@ if (contadores.length) {
 // Bootstrap
 initBookingModalListeners();
 initAdminListeners();
+initLegalListeners();
 cargarTarifasLocales();
 pintarPreciosYPlano();
 sincronizarHabitacionesDesdeServidor();

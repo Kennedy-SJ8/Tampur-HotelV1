@@ -258,6 +258,7 @@ export function cambiarTab(tab) {
 }
 
 export function renderAdminPanel() {
+  if (!document.getElementById('adminDash')?.classList.contains('abierto')) return;
   const activo = document.querySelector('.admin-shell aside button.activo');
   if (activo) cambiarTab(activo.dataset.tab);
 }
@@ -1264,7 +1265,7 @@ async function guardarTarifas() {
       method: 'PATCH',
       body: JSON.stringify({ Simple: s, Matrimonial: m, Queen: q, King: k })
     });
-    await sincronizarHabitacionesDesdeServidor();
+    await sincronizarHabitacionesDesdeServidor(true);
   } catch (e) {}
   cargarTarifasLocales();
   showToast('Tarifas actualizadas en los 4 pisos.', 'ok');

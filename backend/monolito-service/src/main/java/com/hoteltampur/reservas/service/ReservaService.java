@@ -11,6 +11,8 @@ import com.hoteltampur.reservas.repository.ReservaRepository;
 import com.hoteltampur.shared.port.NotificacionReservaPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -67,6 +69,7 @@ public class ReservaService {
         this.clock = clock;
     }
 
+    @Cacheable("habitaciones")
     public List<Habitacion> listarHabitacionesOrdenadas() {
         return habitacionRepo.findAll().stream()
                 .sorted(Comparator.comparingInt(HabitacionEntity::getPisoSeguro)
@@ -278,6 +281,7 @@ public class ReservaService {
     }
 
     @Transactional
+    @CacheEvict(value = "habitaciones", allEntries = true)
     public Map<String, Double> actualizarPrecios(Map<String, Double> body) {
         Map<String, Double> actualizadas = new LinkedHashMap<>(TARIFAS_DEFAULT);
         body.forEach((tipo, precio) -> {

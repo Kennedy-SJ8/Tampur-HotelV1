@@ -23,6 +23,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -150,7 +151,19 @@ public class CheckInOutController {
             }
         } else {
             siguienteAccion = "CHECK_IN";
-            if ("Pendiente".equalsIgnoreCase(r.getEstado())) {
+            LocalDate hoyLima = LocalDate.now(clock);
+            if (r.getFechaEntrada() != null && hoyLima.isBefore(r.getFechaEntrada())) {
+                long diasFaltan = ChronoUnit.DAYS.between(hoyLima, r.getFechaEntrada());
+                siguienteAccion = "BLOQUEADA";
+                bloqueado = true;
+                motivoBloqueo = "Check-in no habilitado todavía: la reserva inicia el " + r.getFechaEntrada()
+                        + " (" + (diasFaltan == 1 ? "falta 1 día" : "faltan " + diasFaltan + " días")
+                        + "). Solo se permite desde el mismo día de llegada.";
+            } else if (r.getFechaSalida() != null && hoyLima.isAfter(r.getFechaSalida())) {
+                siguienteAccion = "BLOQUEADA";
+                bloqueado = true;
+                motivoBloqueo = "Esta reserva venció el " + r.getFechaSalida() + " y ya no puede realizar Check-in.";
+            } else if ("Pendiente".equalsIgnoreCase(r.getEstado())) {
                 if ("efectivo".equalsIgnoreCase(r.getMetodoPago())) {
                     requiereConfirmacion = true;
                     aviso = String.format("COBRO EN EFECTIVO PENDIENTE: Debe cobrar S/ %.2f en recepción antes de entregar la llave y completar el Check-in.",
@@ -221,6 +234,21 @@ public class CheckInOutController {
             if ("CHECKED_IN".equalsIgnoreCase(estadoActual)) {
                 return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
                         "error", "El Check-in de " + r.getCodigo() + " ya fue registrado anteriormente.",
+                        "reserva", r.toRecord()
+                ));
+            }
+            if (r.getFechaEntrada() != null && hoyLima.isBefore(r.getFechaEntrada())) {
+                long diasFaltan = ChronoUnit.DAYS.between(hoyLima, r.getFechaEntrada());
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                        "error", "Check-in no permitido antes de la fecha de llegada: esta reserva inicia el "
+                                + r.getFechaEntrada() + " (" + (diasFaltan == 1 ? "falta 1 día" : "faltan " + diasFaltan + " días")
+                                + "). El Check-in se habilita recién el mismo día de ingreso.",
+                        "reserva", r.toRecord()
+                ));
+            }
+            if (r.getFechaSalida() != null && hoyLima.isAfter(r.getFechaSalida())) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                        "error", "Esta reserva venció el " + r.getFechaSalida() + " y ya no puede realizar Check-in.",
                         "reserva", r.toRecord()
                 ));
             }

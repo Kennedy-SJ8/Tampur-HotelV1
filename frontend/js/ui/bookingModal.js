@@ -53,6 +53,7 @@ function setError(id, msg, ok) {
     errCorreo: 'rCorreo',
     errTelefono: 'rTelefono',
     errOperacion: 'rOperacion',
+    errTerminos: 'rAceptaTerminos',
     errPCodigo: 'pCodigo',
     errPDni: 'pDni'
   };
@@ -172,6 +173,16 @@ function valFechas() {
   return res.ok;
 }
 
+function valTerminos() {
+  const cb = document.getElementById('rAceptaTerminos');
+  if (cb && !cb.checked) {
+    setError('errTerminos', 'Debe aceptar los Términos y Condiciones y la Política de Privacidad para confirmar.');
+    return false;
+  }
+  setError('errTerminos', '', true);
+  return true;
+}
+
 function valVoucher() {
   const metodo = document.getElementById('rMetodo').value;
   const voucher = document.getElementById('rVoucher').files[0];
@@ -259,7 +270,9 @@ export function abrirReserva(nombre, key, roomPref = null) {
   docVerificadoState = { verificado: false, tipoDocumento: 'DNI', numero: '', nombre: '' };
   setDocStatus('', '');
   setFormSummary('');
-  ['errEntrada', 'errSalida', 'errDni', 'errNombre', 'errCorreo', 'errTelefono', 'errOperacion', 'errVoucher'].forEach(id => setError(id, ''));
+  ['errEntrada', 'errSalida', 'errDni', 'errNombre', 'errCorreo', 'errTelefono', 'errOperacion', 'errVoucher', 'errTerminos'].forEach(id => setError(id, ''));
+  const cbTerm = document.getElementById('rAceptaTerminos');
+  if (cbTerm) cbTerm.checked = false;
   const selTipo = document.getElementById('rTipoDoc');
   if (selTipo) selTipo.value = 'DNI';
   actualizarTipoDocumento();
@@ -456,7 +469,8 @@ export async function confirmarReserva() {
     valCorreo(correo),
     valTelefono(tel),
     valOperacion(opVal),
-    valVoucher()
+    valVoucher(),
+    valTerminos()
   ];
   const fallos = checks.filter(ok => !ok).length;
   if (fallos > 0) {
@@ -716,6 +730,10 @@ export function initBookingModalListeners() {
   }));
   document.getElementById('rMetodo')?.addEventListener('change', actualizarMetodoPago);
   document.getElementById('rTipoDoc')?.addEventListener('change', actualizarTipoDocumento);
+  document.getElementById('rAceptaTerminos')?.addEventListener('change', () => {
+    setFormSummary('');
+    valTerminos();
+  });
 
   let timer = null;
   ['rNombre', 'rDni', 'rCorreo', 'rTelefono', 'rOperacion', 'rEntrada', 'rSalida'].forEach(id => {

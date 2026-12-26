@@ -30,6 +30,10 @@
       </span>
     </a>
     <nav id="nav">
+      <div class="nav-drawer-head">
+        <b>Hotel Támpur</b>
+        <button type="button" class="nav-drawer-close" id="btnCerrarNav" aria-label="Cerrar menú">&times;</button>
+      </div>
       <a href="#inicio" data-i18n="nav_inicio">Inicio</a>
       <a href="#experiencia" data-i18n="nav_experiencia">El Refugio</a>
       <a href="#habitaciones" data-i18n="nav_habitaciones">Habitaciones</a>
@@ -55,6 +59,7 @@
     </button>
   </div>
 </header>
+<div class="nav-backdrop" id="navBackdrop"></div>
 
 <!-- ======================= HERO MODERNO ENMARCADO (ESTILO DRIBBBLE 2026) ======================= -->
 <div class="hero-viewport-wrap" id="inicio">
@@ -598,6 +603,17 @@
         <p>Magnolias 197, San Mateo · 3,200 msnm</p>
       </div>
     </div>
+    <div class="footer-legal-links">
+      <a href="#" onclick="abrirLegal('terminos');return false">Términos y Condiciones</a>
+      <span>·</span>
+      <a href="#" onclick="abrirLegal('privacidad');return false">Política de Privacidad (Ley 29733)</a>
+      <span>·</span>
+      <a href="#" onclick="abrirLegal('cancelacion');return false">Política de Cancelación</a>
+      <span>·</span>
+      <a href="#" onclick="abrirLegal('cookies');return false">Cookies</a>
+      <span>·</span>
+      <a href="#" onclick="abrirLegal('reclamaciones');return false" class="link-reclamaciones">Libro de Reclamaciones</a>
+    </div>
     <div class="legal">
       © 2026 Hotel Támpur · San Mateo, Huarochirí, Lima · <span data-i18n="footer_derechos">Todos los derechos reservados</span> · <a href="#" onclick="abrirAdmin();return false" class="link-admin" data-i18n="footer_admin">Acceso administrador</a>
     </div>
@@ -716,8 +732,13 @@
       <span id="rDetalle">Seleccione fechas</span>
       <span style="text-align:right"><b id="rTotal">S/ 0</b><br><span id="rTotalConv" style="font-size:.82rem;color:var(--text-muted)"></span></span>
     </div>
+    <label class="legal-check-wrap" for="rAceptaTerminos">
+      <input type="checkbox" id="rAceptaTerminos">
+      <span>Acepto los <a href="#" onclick="event.preventDefault();abrirLegal('terminos')">Términos y Condiciones</a>, la <a href="#" onclick="event.preventDefault();abrirLegal('privacidad')">Política de Privacidad</a> y la <a href="#" onclick="event.preventDefault();abrirLegal('cancelacion')">Política de Cancelación</a>.</span>
+    </label>
+    <span class="campo-error" id="errTerminos"></span>
     <div class="form-validation-summary" id="rFormSummary" role="alert" aria-live="polite"></div>
-    <button class="btn btn-primario" id="btnConfirmarReserva" style="width:100%;justify-content:center;margin-top:14px" onclick="confirmarReserva()" data-i18n="reserva_confirmar">Confirmar reserva</button>
+    <button class="btn btn-primario" id="btnConfirmarReserva" style="width:100%;justify-content:center;margin-top:10px" onclick="confirmarReserva()" data-i18n="reserva_confirmar">Confirmar reserva</button>
   </div>
 
   <div class="caja" id="cajaExito" style="display:none; text-align:center; padding: 44px 34px;">
@@ -821,6 +842,108 @@
   <div class="vlb-stage" id="vlbStage">
     <img id="vlbImg" alt="Comprobante en pantalla completa">
   </div>
+</div>
+
+<!-- ======================= MODAL LEGAL (TÉRMINOS, PRIVACIDAD, CANCELACIÓN, COOKIES, RECLAMACIONES) ======================= -->
+<div class="modal" id="modalLegal" onclick="if(event.target===this)cerrarLegal()">
+  <div class="caja caja-legal">
+    <button class="cerrar" onclick="cerrarLegal()" aria-label="Cerrar">&times;</button>
+    <span class="modal-kicker">Documentación Legal · Hotel Támpur</span>
+    <h3>Políticas y Términos de Servicio</h3>
+    <div class="legal-tabs">
+      <button type="button" class="legal-tab activo" data-legal-tab="terminos" onclick="cambiarTabLegal('terminos')">Términos</button>
+      <button type="button" class="legal-tab" data-legal-tab="privacidad" onclick="cambiarTabLegal('privacidad')">Privacidad</button>
+      <button type="button" class="legal-tab" data-legal-tab="cancelacion" onclick="cambiarTabLegal('cancelacion')">Cancelaciones</button>
+      <button type="button" class="legal-tab" data-legal-tab="cookies" onclick="cambiarTabLegal('cookies')">Cookies</button>
+      <button type="button" class="legal-tab" data-legal-tab="reclamaciones" onclick="cambiarTabLegal('reclamaciones')">Libro de Reclamaciones</button>
+    </div>
+
+    <div class="legal-body">
+      <div class="legal-pane" data-legal-pane="terminos">
+        <h4>Términos y Condiciones de Reserva</h4>
+        <p>Al realizar una reserva en <b>Hotel Támpur</b> (Magnolias 197, San Mateo, Huarochirí, Lima, Perú), el huésped acepta las siguientes condiciones:</p>
+        <ul>
+          <li><b>Reserva directa sin comisiones:</b> Las tarifas mostradas en soles (S/) corresponden al precio final por noche según categoría (Simple, Matrimonial, Queen o King). La conversión a otras monedas es referencial.</li>
+          <li><b>Identidad obligatoria:</b> Todo huésped mayor de edad deberá registrar un documento vigente (DNI, RUC, Pasaporte o Carnet de Extranjería) y presentarlo físicamente en recepción al momento del ingreso.</li>
+          <li><b>Pagos:</b> Los pagos por Yape o Plin al número oficial <b>920 755 995</b> requieren adjuntar el comprobante y validación de recepción. Las reservas con pago en efectivo se cancelan en recepción al momento del Check-in.</li>
+          <li><b>Ingreso (Check-in QR):</b> El Check-in digital mediante Pase QR se habilita exclusivamente desde la fecha de llegada reservada y está sujeto a la confirmación del pago.</li>
+          <li><b>Normas y Mascotas:</b> Hotel Támpur es pet-friendly bajo tenencia responsable; el huésped asume el cuidado de la habitación y sus pertenencias durante la estadía.</li>
+        </ul>
+      </div>
+
+      <div class="legal-pane" data-legal-pane="privacidad" style="display:none">
+        <h4>Política de Privacidad y Protección de Datos (Ley N° 29733 — Perú)</h4>
+        <p>En cumplimiento de la <b>Ley de Protección de Datos Personales (Ley N° 29733)</b> y su Reglamento, informamos que los datos proporcionados (nombre, documento de identidad, correo electrónico, teléfono y comprobante de pago) son tratados por <b>Hotel Támpur</b> con las siguientes finalidades:</p>
+        <ul>
+          <li>Gestionar la reserva, validar identidad y emitir el Pase Digital QR de Check-in y Check-out.</li>
+          <li>Verificar pagos, emitir comprobantes y atender consultas o solicitudes del huésped.</li>
+          <li>Cumplir obligaciones legales de registro de huéspedes ante las autoridades competentes.</li>
+        </ul>
+        <p>Sus datos se almacenan bajo medidas técnicas de cifrado y control de acceso, y nunca se venden ni ceden a terceros con fines publicitarios. Puede ejercer sus derechos <b>ARCO</b> (Acceso, Rectificación, Cancelación y Oposición) escribiendo a <a href="mailto:reservas@hoteltampur.com">reservas@hoteltampur.com</a>.</p>
+      </div>
+
+      <div class="legal-pane" data-legal-pane="cancelacion" style="display:none">
+        <h4>Política de Cancelación, Reprogramación y No-Show</h4>
+        <ul>
+          <li><b>Cancelación gratuita:</b> Puede cancelar o reprogramar su reserva sin penalidad avisando con al menos <b>24 horas de anticipación</b> a la fecha de llegada vía WhatsApp (943 370 504) o correo electrónico.</li>
+          <li><b>Pagos Yape / Plin:</b> Si un comprobante resulta inválido o no corresponde al monto reservado, recepción rechazará el pago y liberará automáticamente la habitación.</li>
+          <li><b>No-Show (inasistencia):</b> Si el huésped no se presenta en la fecha de ingreso sin aviso previo, el hotel podrá disponer de la habitación y liberar las fechas restantes.</li>
+          <li><b>Reprogramación:</b> Sujeta a disponibilidad de habitaciones y ajuste de tarifa si corresponde a temporada alta.</li>
+        </ul>
+      </div>
+
+      <div class="legal-pane" data-legal-pane="cookies" style="display:none">
+        <h4>Política de Cookies y Almacenamiento Local</h4>
+        <p>Este sitio web utiliza únicamente almacenamiento técnico esencial en su navegador (`localStorage` / `sessionStorage`) para brindarle una experiencia rápida y segura:</p>
+        <ul>
+          <li>Recordar sus preferencias de <b>idioma (ES/EN)</b>, <b>moneda</b> y <b>tema visual (claro/oscuro)</b>.</li>
+          <li>Acelerar la carga del catálogo de habitaciones mediante caché temporal.</li>
+          <li>Mantener la sesión autenticada del personal autorizado en el panel de administración.</li>
+        </ul>
+        <p>No utilizamos cookies publicitarias invasivas ni rastreadores de terceros para perfilamiento comercial.</p>
+      </div>
+
+      <div class="legal-pane" data-legal-pane="reclamaciones" style="display:none">
+        <h4>Libro de Reclamaciones Virtual (D.S. N° 011-2011-PCM)</h4>
+        <p style="margin-bottom:12px;">Conforme al Código de Protección y Defensa del Consumidor (INDECOPI), puede registrar aquí un <b>Reclamo</b> (disconformidad relacionada a los servicios) o una <b>Queja</b> (malestar respecto a la atención). Responderemos en un plazo máximo de 15 días hábiles.</p>
+        <div class="fila">
+          <div class="campo-form">
+            <label for="lrTipo">Tipo de registro</label>
+            <select id="lrTipo">
+              <option value="Reclamo">Reclamo (Servicio / Habitación / Cobro)</option>
+              <option value="Queja">Queja (Atención al público)</option>
+            </select>
+          </div>
+          <div class="campo-form">
+            <label for="lrDoc">DNI / CE / Pasaporte</label>
+            <input type="text" id="lrDoc" placeholder="N° de documento" maxlength="15">
+          </div>
+        </div>
+        <div class="fila">
+          <div class="campo-form">
+            <label for="lrNombre">Nombre y apellido</label>
+            <input type="text" id="lrNombre" placeholder="Nombre completo" maxlength="100">
+          </div>
+          <div class="campo-form">
+            <label for="lrCorreo">Correo de respuesta</label>
+            <input type="email" id="lrCorreo" placeholder="correo@ejemplo.com" maxlength="100">
+          </div>
+        </div>
+        <div class="campo-form">
+          <label for="lrDetalle">Detalle del reclamo o queja</label>
+          <textarea id="lrDetalle" rows="3" placeholder="Describa lo ocurrido, fecha y pedido concreto..." maxlength="800"></textarea>
+        </div>
+        <div class="admin-error" id="lrError"></div>
+        <button type="button" class="btn btn-primario" style="width:100%;" onclick="enviarReclamoVirtual()">Registrar Hoja de Reclamación</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= BANNER DISCRETO DE COOKIES Y PRIVACIDAD ======================= -->
+<div class="cookie-banner" id="cookieBanner" role="dialog" aria-label="Aviso de cookies y privacidad">
+  <p>Usamos almacenamiento técnico esencial para recordar tu idioma, moneda y acelerar la carga. Al continuar aceptas nuestra <a href="#" onclick="event.preventDefault();abrirLegal('privacidad')">Política de Privacidad</a> y <a href="#" onclick="event.preventDefault();abrirLegal('cookies')">Cookies</a>.</p>
+  <button type="button" class="btn-sm btn-confirmar" onclick="aceptarCookiesBanner()">Entendido</button>
 </div>
 
 <!-- ======================= PANEL ADMINISTRATIVO ======================= -->

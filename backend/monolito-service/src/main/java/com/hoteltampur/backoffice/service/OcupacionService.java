@@ -6,6 +6,7 @@ import com.hoteltampur.reservas.model.HabitacionEntity;
 import com.hoteltampur.reservas.model.ReservaEntity;
 import com.hoteltampur.reservas.repository.HabitacionRepository;
 import com.hoteltampur.reservas.repository.ReservaRepository;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -77,6 +78,7 @@ public class OcupacionService {
                 .toList();
     }
 
+    @CacheEvict(value = "habitaciones", allEntries = true)
     public HabitacionPlanoDTO cambiarEstado(String id, String nuevoEstado) {
         if (!List.of("Libre", "Ocupada", "Limpieza", "Mantenimiento").contains(nuevoEstado)) {
             throw new IllegalArgumentException("Estado de habitación no válido: " + nuevoEstado);
