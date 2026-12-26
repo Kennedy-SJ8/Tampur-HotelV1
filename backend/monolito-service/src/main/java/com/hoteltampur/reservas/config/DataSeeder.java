@@ -236,6 +236,10 @@ public class DataSeeder implements CommandLineRunner {
             )
         """);
         ejecutarDdl("ALTER TABLE pagos ADD COLUMN IF NOT EXISTS monto DOUBLE PRECISION");
+        ejecutarDdl("ALTER TABLE pagos ADD COLUMN IF NOT EXISTS numero_operacion VARCHAR(50)");
+        ejecutarDdl("ALTER TABLE pagos ADD COLUMN IF NOT EXISTS voucher_imagen TEXT");
+        ejecutarDdl("ALTER TABLE pagos ADD COLUMN IF NOT EXISTS verificado_por VARCHAR(60)");
+        ejecutarDdl("ALTER TABLE pagos ADD COLUMN IF NOT EXISTS verificado_en TIMESTAMP");
 
         ejecutarDdl("""
             CREATE TABLE IF NOT EXISTS eventos_qr (

@@ -221,6 +221,7 @@ async function renderReservas() {
         </td>
         <td style="white-space:nowrap">
           <button class="btn-sm btn-qr-ver" data-ver-qr="${codSafe}">QR</button>
+          ${(r.metodoPago === 'yape' || r.metodoPago === 'plin') ? `<button class="btn-sm btn-voucher-ver" data-ver-voucher="${codSafe}" title="Ver comprobante Yape/Plin">🧾 Voucher</button> ` : ''}
           ${puedeOperar && r.estado !== 'Confirmada' ? `<button class="btn-sm btn-confirmar" data-estado-cod="${codSafe}" data-estado-val="Confirmada">${escapeHtml(tSafe('mon_confirmar'))}</button> ` : ''}
           ${puedeOperar && r.estado !== 'Cancelada' ? `<button class="btn-sm btn-cancelar" data-estado-cod="${codSafe}" data-estado-val="Cancelada">${escapeHtml(tSafe('mon_cancelar'))}</button> ` : ''}
           ${puedeEliminar ? `<button class="btn-sm btn-eliminar" data-del-cod="${codSafe}">${escapeHtml(tSafe('mon_eliminar'))}</button>` : ''}
@@ -268,6 +269,7 @@ async function renderReservas() {
       const r = reservasCacheAdmin.find(x => x.codigo === b.dataset.verQr);
       if (r) mostrarPaseEnVisor({ ...r, qrPayload: construirQrPayload(r.codigo, r.qrToken || r.codigo) }, true);
     }));
+    cont.querySelectorAll('[data-ver-voucher]').forEach(b => b.addEventListener('click', () => abrirModalVoucherAdmin(b.dataset.verVoucher)));
     cont.querySelectorAll('[data-asignar-hab]').forEach(b => b.addEventListener('click', () => asignarHabitacion(b.dataset.asignarHab)));
     cont.querySelectorAll('[data-estado-cod]').forEach(b => b.addEventListener('click', () => accionReservaBackend(b.dataset.estadoCod, b.dataset.estadoVal)));
     cont.querySelectorAll('[data-del-cod]').forEach(b => b.addEventListener('click', () => eliminarReservaBackend(b.dataset.delCod)));
@@ -275,6 +277,76 @@ async function renderReservas() {
     if (e.message === '401') return;
     renderReservasLocal();
   }
+}
+
+export function cerrarModalVoucher() {
+  document.getElementById('modalVoucherAdmin')?.classList.remove('abierto');
+}
+
+async function abrirModalVoucherAdmin(codigo) {
+  const m = document.getElementById('modalVoucherAdmin');
+  const cont = document.getElementById('vaContenido');
+  const tit = document.getElementById('vaTitulo');
+  if (!m || !cont) return;
+  if (tit) tit.textContent = `Comprobante · ${codigo}`;
+  cont.innerHTML = '<div class="qr-alert info">Cargando comprobante desde Supabase...</div>';
+  m.classList.add('abierto');
+
+  const rol = getRolActual();
+  const puedeVerificar = rol === 'SUPERADMIN' || rol === 'RECEPCION';
+
+  try {
+    const res = await fetchAdmin(API_RESERVAS + '/api/pagos/reserva/' + encodeURIComponent(codigo));
+    if (!res.ok) {
+      cont.innerHTML = '<div class="qr-alert warn">No se encontró un comprobante registrado para esta reserva todavía.</div>';
+      return;
+    }
+    const p = await res.json();
+    const aprobado = p.estado === 'APROBADO' || p.estado === 'APROBADO_AUTO';
+    const imgHtml = p.voucherImagen
+      ? `<div class="voucher-img-frame"><img src="${escapeHtml(p.voucherImagen)}" alt="Comprobante de pago" class="voucher-admin-img"></div>`
+      : '<div class="qr-alert warn">El cliente no adjuntó foto de comprobante. Verifique directamente el abono en Yape/Plin (920 755 995).</div>';
+
+    cont.innerHTML = `
+      <div class="pase-detalles-grid" style="margin-bottom:14px;">
+        <div><span>Método</span><b>${escapeHtml((p.metodo || '').toUpperCase())} · 920 755 995</b></div>
+        <div><span>Monto Exacto</span><b style="color:var(--cobre);">S/ ${Number(p.monto || 0).toFixed(2)}</b></div>
+        <div><span>Estado Pago</span><b>${escapeHtml(p.estado)}</b></div>
+        <div><span>N° Operación</span><b>${escapeHtml(p.numeroOperacion || 'No indicado')}</b></div>
+        <div><span>Voucher</span><b>${escapeHtml(p.voucher || '—')}</b></div>
+        <div><span>Reportado</span><b>${escapeHtml(formatearFechaHora(p.creadoEn))}</b></div>
+      </div>
+      ${imgHtml}
+      ${p.verificadoPor ? `<p class="panel-hint">Verificado por <b>${escapeHtml(p.verificadoPor)}</b> (${escapeHtml(formatearFechaHora(p.verificadoEn))})</p>` : ''}
+      ${puedeVerificar && !aprobado ? `
+        <div class="voucher-actions-bar">
+          <button type="button" class="btn btn-primario" id="btnAprobarVoucher">✓ Aprobar Pago y Confirmar Reserva</button>
+          <button type="button" class="btn-sm btn-cancelar" id="btnRechazarVoucher" style="padding:12px 18px;">✕ Rechazar</button>
+        </div>` : ''}
+    `;
+
+    document.getElementById('btnAprobarVoucher')?.addEventListener('click', () => verificarVoucherBackend(p.id, true));
+    document.getElementById('btnRechazarVoucher')?.addEventListener('click', () => verificarVoucherBackend(p.id, false));
+  } catch (e) {
+    if (e.message !== '401') cont.innerHTML = '<div class="qr-alert err">Error cargando el comprobante.</div>';
+  }
+}
+
+async function verificarVoucherBackend(pagoId, aprobar) {
+  try {
+    const res = await fetchAdmin(API_RESERVAS + '/api/pagos/' + encodeURIComponent(pagoId) + '/verificar', {
+      method: 'POST',
+      body: JSON.stringify({ aprobar })
+    });
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      showToast(d.error || 'No se pudo actualizar el pago.', 'err');
+      return;
+    }
+    showToast(aprobar ? 'Pago aprobado y reserva CONFIRMADA. Se envió correo al cliente.' : 'Comprobante marcado como rechazado.', aprobar ? 'ok' : 'warn', 4000);
+    cerrarModalVoucher();
+    renderReservas();
+  } catch (e) {}
 }
 
 async function accionReservaBackend(codigo, estado) {

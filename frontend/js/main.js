@@ -18,6 +18,7 @@ import {
   consultarDecolectaReserva,
   confirmarReserva,
   mostrarNombreArchivo,
+  copiarNumeroBilletera,
   descargarPaseActualPng,
   copiarEnlacePaseActual,
   abrirConsultaPase,
@@ -38,6 +39,7 @@ import {
   salirAdmin,
   cambiarTab,
   renderAdminPanel,
+  cerrarModalVoucher,
   initAdminListeners
 } from './ui/adminDashboard.js';
 import { showToast } from './core/utils.js';
@@ -49,6 +51,7 @@ Object.assign(window, {
   consultarDecolectaReserva,
   confirmarReserva,
   mostrarNombreArchivo,
+  copiarNumeroBilletera,
   descargarPaseActualPng,
   copiarEnlacePaseActual,
   abrirConsultaPase,
@@ -63,7 +66,8 @@ Object.assign(window, {
   loginAdmin,
   salirAdmin,
   cambiarTab,
-  renderAdminPanel
+  renderAdminPanel,
+  cerrarModalVoucher
 });
 
 // Navbar & Scroll reveal
@@ -133,7 +137,8 @@ document.getElementById('formConsulta')?.addEventListener('submit', e => {
 // Tecla Escape global
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  if (document.getElementById('modalPaseQr')?.classList.contains('abierto')) cerrarModalPase();
+  if (document.getElementById('modalVoucherAdmin')?.classList.contains('abierto')) cerrarModalVoucher();
+  else if (document.getElementById('modalPaseQr')?.classList.contains('abierto')) cerrarModalPase();
   else if (document.getElementById('adminDash')?.classList.contains('abierto')) salirAdmin();
   else if (document.getElementById('adminLogin')?.classList.contains('abierto')) cerrarAdmin();
   else if (document.getElementById('modalReserva')?.classList.contains('abierto')) cerrarModal();

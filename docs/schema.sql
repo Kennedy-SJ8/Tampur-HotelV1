@@ -79,17 +79,25 @@ create table if not exists disponibilidad (
   unique (numero_habitacion, fecha)
 );
 
--- 4. Tabla de pagos
+-- 4. Tabla de pagos (con comprobante visual Yape/Plin y verificación en recepción)
 create table if not exists pagos (
-  id             text primary key,
-  codigo_reserva text,
-  metodo         text,
-  estado         text,
-  voucher        text,
-  monto          double precision,
-  creado_en      timestamptz default now()
+  id                text primary key,
+  codigo_reserva    text,
+  metodo            text,
+  estado            text,
+  voucher           text,
+  monto             double precision,
+  numero_operacion  text,
+  voucher_imagen    text,
+  verificado_por    text,
+  verificado_en     timestamptz,
+  creado_en         timestamptz default now()
 );
-alter table pagos add column if not exists monto double precision;
+alter table pagos add column if not exists monto            double precision;
+alter table pagos add column if not exists numero_operacion text;
+alter table pagos add column if not exists voucher_imagen   text;
+alter table pagos add column if not exists verificado_por   text;
+alter table pagos add column if not exists verificado_en    timestamptz;
 
 -- 5. Tabla de auditoría y conteo de eventos QR (Check-in / Check-out en producción)
 create table if not exists eventos_qr (

@@ -1,5 +1,6 @@
 package com.hoteltampur.pagos.model;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.PostLoad;
@@ -24,6 +25,13 @@ public class PagoEntity implements Persistable<String> {
     private String estado;
     private String voucher;
     private Double monto;
+    private String numeroOperacion;
+
+    @Column(columnDefinition = "TEXT")
+    private String voucherImagen;
+
+    private String verificadoPor;
+    private LocalDateTime verificadoEn;
     private LocalDateTime creadoEn;
 
     @Transient
@@ -53,22 +61,24 @@ public class PagoEntity implements Persistable<String> {
     public void marcarComoPersistida() { this.nuevo = false; }
 
     public void setId(String id) { this.id = id; }
-
     public String getCodigoReserva() { return codigoReserva; }
     public void setCodigoReserva(String codigoReserva) { this.codigoReserva = codigoReserva; }
-
     public String getMetodo() { return metodo; }
     public void setMetodo(String metodo) { this.metodo = metodo; }
-
     public String getEstado() { return estado; }
     public void setEstado(String estado) { this.estado = estado; }
-
     public String getVoucher() { return voucher; }
     public void setVoucher(String voucher) { this.voucher = voucher; }
-
     public Double getMonto() { return monto; }
     public void setMonto(Double monto) { this.monto = monto; }
-
+    public String getNumeroOperacion() { return numeroOperacion; }
+    public void setNumeroOperacion(String numeroOperacion) { this.numeroOperacion = numeroOperacion; }
+    public String getVoucherImagen() { return voucherImagen; }
+    public void setVoucherImagen(String voucherImagen) { this.voucherImagen = voucherImagen; }
+    public String getVerificadoPor() { return verificadoPor; }
+    public void setVerificadoPor(String verificadoPor) { this.verificadoPor = verificadoPor; }
+    public LocalDateTime getVerificadoEn() { return verificadoEn; }
+    public void setVerificadoEn(LocalDateTime verificadoEn) { this.verificadoEn = verificadoEn; }
     public LocalDateTime getCreadoEn() { return creadoEn; }
     public void setCreadoEn(LocalDateTime creadoEn) { this.creadoEn = creadoEn; }
 }

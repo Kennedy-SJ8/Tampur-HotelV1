@@ -108,6 +108,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST,
                                 "/api/reservas",
                                 "/api/pagos",
+                                "/api/pagos/webhook-billetera",
                                 "/api/checkin-out/consultar-pase",
                                 "/api/admin/login",
                                 "/api/admin/refresh",
@@ -127,12 +128,12 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/dashboard", "/api/admin/export/**", "/api/reportes/**")
                         .hasAnyRole("SUPERADMIN", "CAJA")
 
-                        // Lectura de reservas: SUPERADMIN, RECEPCION y CAJA
-                        .requestMatchers(HttpMethod.GET, "/api/reservas/**", "/api/bitacora/**")
+                        // Lectura de reservas y pagos: SUPERADMIN, RECEPCION y CAJA
+                        .requestMatchers(HttpMethod.GET, "/api/reservas/**", "/api/bitacora/**", "/api/pagos/**")
                         .hasAnyRole("SUPERADMIN", "RECEPCION", "CAJA")
 
-                        // Operación de reservas, calendario y QR: SUPERADMIN y RECEPCION
-                        .requestMatchers("/api/checkin-out/**", "/api/calendario/**", "/api/reservas/**")
+                        // Operación de reservas, verificación de pagos, calendario y QR: SUPERADMIN y RECEPCION
+                        .requestMatchers("/api/checkin-out/**", "/api/calendario/**", "/api/reservas/**", "/api/pagos/**")
                         .hasAnyRole("SUPERADMIN", "RECEPCION")
 
                         // Ocupación (plano) y Limpieza: SUPERADMIN, RECEPCION y HOUSEKEEPING

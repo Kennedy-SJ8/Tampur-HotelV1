@@ -16,6 +16,7 @@ let ultimoPaseConfirmado = null;
 let paseVisorActual = null;
 let docVerificadoState = { verificado: false, tipoDocumento: 'DNI', numero: '', nombre: '' };
 let decolectaEnCurso = false;
+let voucherImagenDataUrl = null;
 
 function tSafe(k) {
   return typeof window.t === 'function' ? window.t(k) : k;
@@ -180,8 +181,17 @@ export function abrirReserva(nombre, key, roomPref = null) {
   tarifaActual = (roomPref && roomPref.precioNoche) ? Number(roomPref.precioNoche) : (TARIFAS[key] || 60);
   idempotencyKey = nuevaIdempotencyKey();
   reservaEnProceso = false;
+  voucherImagenDataUrl = null;
   docVerificadoState = { verificado: false, tipoDocumento: 'DNI', numero: '', nombre: '' };
   setDocStatus('', '');
+  const inpOp = document.getElementById('rOperacion');
+  if (inpOp) inpOp.value = '';
+  const inpV = document.getElementById('rVoucher');
+  if (inpV) inpV.value = '';
+  const prev = document.getElementById('voucherPreview');
+  if (prev) { prev.style.display = 'none'; prev.src = ''; }
+  const vNom = document.getElementById('voucherNombre');
+  if (vNom) vNom.textContent = 'No seleccionado';
 
   const btnConf = document.getElementById('btnConfirmarReserva');
   if (btnConf) { btnConf.disabled = false; btnConf.textContent = tSafe('reserva_confirmar'); }
@@ -221,6 +231,7 @@ export function abrirReserva(nombre, key, roomPref = null) {
   }
   modal.classList.add('abierto');
   calcular();
+  actualizarMetodoPago();
 }
 
 export function cerrarModal() {
@@ -249,9 +260,53 @@ function calcular() {
 }
 
 function generarQrYape() {
-  const cont = document.getElementById('qrCode');
-  renderQrSvg(cont, '943370504', 5);
-  document.getElementById('qrMonto').textContent = 'S/ ' + Number(totalActual).toLocaleString('en-US');
+  const m = document.getElementById('rMetodo')?.value || 'yape';
+  const img = document.getElementById('qrPagoImg');
+  if (img) {
+    img.src = m === 'plin' ? 'assets/img/qr-plin.jpg' : 'assets/img/qr-yape.jpg';
+    img.alt = m === 'plin' ? 'Código QR Plin 920 755 995' : 'Código QR Yape 920 755 995';
+  }
+  const montoEl = document.getElementById('qrMonto');
+  if (montoEl) montoEl.textContent = 'S/ ' + Number(totalActual).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+export function copiarNumeroBilletera() {
+  const num = '920755995';
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(num)
+      .then(() => showToast('Número 920 755 995 copiado.', 'ok', 2200))
+      .catch(() => showToast('Número Yape/Plin: 920 755 995', 'info'));
+  } else {
+    showToast('Número Yape/Plin: 920 755 995', 'info');
+  }
+}
+
+function comprimirImagenComprobante(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+    reader.onload = ev => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Archivo de imagen no válido.'));
+      img.onload = () => {
+        const maxSide = 900;
+        let { width, height } = img;
+        if (width > maxSide || height > maxSide) {
+          const ratio = Math.min(maxSide / width, maxSide / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', 0.72));
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 function actualizarMetodoPago() {
@@ -270,9 +325,30 @@ function actualizarMetodoPago() {
   }
 }
 
-export function mostrarNombreArchivo(input) {
-  const nombre = input.files[0] ? input.files[0].name : 'No seleccionado';
-  document.getElementById('voucherNombre').textContent = nombre;
+export async function mostrarNombreArchivo(input) {
+  const file = input.files && input.files[0];
+  const nombreEl = document.getElementById('voucherNombre');
+  const prevEl = document.getElementById('voucherPreview');
+  if (!file) {
+    voucherImagenDataUrl = null;
+    if (nombreEl) nombreEl.textContent = 'No seleccionado';
+    if (prevEl) { prevEl.style.display = 'none'; prevEl.src = ''; }
+    return;
+  }
+  if (nombreEl) nombreEl.textContent = file.name + ' (procesando...)';
+  try {
+    voucherImagenDataUrl = await comprimirImagenComprobante(file);
+    if (nombreEl) nombreEl.textContent = '✓ ' + file.name;
+    if (prevEl) {
+      prevEl.src = voucherImagenDataUrl;
+      prevEl.style.display = 'block';
+    }
+    setError('errVoucher', '', true);
+  } catch (err) {
+    voucherImagenDataUrl = null;
+    if (nombreEl) nombreEl.textContent = 'Error leyendo imagen';
+    showToast(err.message || 'Imagen no válida.', 'err');
+  }
 }
 
 export async function confirmarReserva() {
@@ -349,11 +425,21 @@ export async function confirmarReserva() {
     desdeServidor = true;
 
     try {
+      const numeroOperacion = document.getElementById('rOperacion')?.value.trim() || null;
       const pr = await fetchWithTimeout(API_PAGOS + '/api/pagos', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ codigoReserva: codigo, metodo, voucherUrl, nombre, correo, monto: total })
-      }, 20000);
+        body: JSON.stringify({
+          codigoReserva: codigo,
+          metodo,
+          voucherUrl,
+          numeroOperacion,
+          voucherImagen: voucherImagenDataUrl,
+          nombre,
+          correo,
+          monto: total
+        })
+      }, 25000);
       if (pr.ok) { const pd = await pr.json(); voucher = pd.voucher; pagoEstado = pd.estado; }
     } catch (e) { pagoEstado = 'pendiente'; }
   } else {

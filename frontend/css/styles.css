@@ -3301,3 +3301,68 @@ body.tema-oscuro .arch-btn-book {
     width: 100%;
   }
 }
+
+
+/* QR Real Yape/Plin (920 755 995) + Visor de Comprobante en Recepción */
+.pago-qr-img {
+  width: 210px;
+  height: 210px;
+  object-fit: contain;
+  border-radius: 14px;
+  display: block;
+}
+.btn-copy-num {
+  margin-left: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(5, 150, 105, 0.35);
+  background: var(--cobre-soft);
+  color: var(--cobre);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.btn-copy-num:hover {
+  background: var(--cobre);
+  color: #ffffff;
+}
+.voucher-thumb-preview {
+  max-width: 100%;
+  max-height: 210px;
+  border-radius: 12px;
+  margin: 10px auto 4px;
+  border: 1px solid var(--border-subtle);
+  object-fit: contain;
+}
+.btn-voucher-ver {
+  background: rgba(123, 45, 142, 0.14);
+  color: #7b2d8e;
+  border-color: rgba(123, 45, 142, 0.28);
+}
+body.tema-oscuro .btn-voucher-ver {
+  background: rgba(192, 132, 252, 0.16);
+  color: #e9d5ff;
+}
+.voucher-img-frame {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: 12px;
+  text-align: center;
+  margin-bottom: 14px;
+}
+.voucher-admin-img {
+  max-width: 100%;
+  max-height: 380px;
+  margin: 0 auto;
+  border-radius: 10px;
+  object-fit: contain;
+}
+.voucher-actions-bar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.voucher-actions-bar .btn-primario {
+  flex: 1;
+}
