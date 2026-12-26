@@ -10,9 +10,9 @@ import { mostrarPaseEnVisor } from './bookingModal.js';
 
 let reservasCacheAdmin = [];
 let adminFloorController = null;
-let calAnio, calMes, calCache = null, calCacheKey = '', calOpen = null;
+let calAnio, calMes, calCache = null, calCacheKey = '', calOpen = null, calPisoFiltro = 0;
 const MESES_CAL = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-const DIAS_CAL = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+const DIAS_CAL = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
 function tSafe(k) { return typeof window.t === 'function' ? window.t(k) : k; }
 function getReservasLocal() { return JSON.parse(localStorage.getItem('tampur_reservas') || '[]'); }
@@ -76,22 +76,28 @@ export async function loginAdmin() {
   btn.querySelector('.btn-loading').style.display = 'none';
 }
 
+function getRolActual() {
+  const perfil = getAdminProfile();
+  return ((perfil && perfil.rol) || 'SUPERADMIN').toUpperCase();
+}
+
 function aplicarRbacSidebar() {
   const perfil = getAdminProfile() || { usuario: 'admin', rol: 'SUPERADMIN' };
   const roleTag = document.getElementById('adminRoleBadge');
   if (roleTag) roleTag.textContent = `${perfil.usuario} · ${perfil.rol}`;
 
-  const rol = (perfil.rol || 'SUPERADMIN').toUpperCase();
+  const rol = getRolActual();
   const permitidasPorRol = {
     SUPERADMIN: ['dashboard', 'qr', 'reservas', 'calendario', 'habitaciones', 'limpieza', 'caja', 'tarifas', 'seguridad'],
-    RECEPCION: ['dashboard', 'qr', 'reservas', 'calendario', 'habitaciones', 'limpieza', 'caja', 'seguridad'],
-    HOUSEKEEPING: ['limpieza', 'seguridad']
+    RECEPCION: ['qr', 'reservas', 'calendario', 'habitaciones', 'limpieza', 'seguridad'],
+    CAJA: ['dashboard', 'caja', 'reservas', 'seguridad'],
+    HOUSEKEEPING: ['limpieza', 'habitaciones', 'seguridad']
   };
   const permitidas = permitidasPorRol[rol] || permitidasPorRol.RECEPCION;
   document.querySelectorAll('.admin-shell aside button[data-tab]').forEach(btn => {
     btn.style.display = permitidas.includes(btn.dataset.tab) ? 'flex' : 'none';
   });
-  return permitidas[0] || 'dashboard';
+  return permitidas[0] || 'qr';
 }
 
 function entrarDash() {
@@ -166,6 +172,10 @@ async function renderReservas() {
         ${checkoutHoy ? `<div class="kpi kpi-alert"><div class="num">${checkoutHoy}</div><div class="lbl">${escapeHtml(tSafe('mon_checkout_hoy'))}</div></div>` : ''}
       </div>`;
 
+    const rolActual = getRolActual();
+    const puedeOperar = rolActual === 'SUPERADMIN' || rolActual === 'RECEPCION';
+    const puedeEliminar = rolActual === 'SUPERADMIN';
+
     const filtros = `
       <div class="filtro-bar">
         <input type="text" id="filtroReservas" placeholder="${escapeHtml(tSafe('mon_buscar'))}" class="filtro-input">
@@ -175,7 +185,7 @@ async function renderReservas() {
           <option value="Confirmada">${escapeHtml(tSafe('mon_filtro_conf'))}</option>
           <option value="Cancelada">${escapeHtml(tSafe('mon_filtro_canc'))}</option>
         </select>
-        <button type="button" class="btn-sm btn-confirmar" id="btnIrQr" style="margin-left:auto;">📷 Ir a Escáner QR</button>
+        ${puedeOperar ? '<button type="button" class="btn-sm btn-confirmar" id="btnIrQr" style="margin-left:auto;">📷 Ir a Escáner QR</button>' : '<span class="chip-metodo" style="margin-left:auto;">Modo consulta (Rol ' + escapeHtml(rolActual) + ')</span>'}
       </div>`;
 
     const filas = rs.map(r => {
@@ -195,8 +205,9 @@ async function renderReservas() {
         <td>${escapeHtml(r.nombre)}<br><small style="color:var(--text-muted)">${escapeHtml(r.tipoDocumento || 'DNI')}: ${escapeHtml(r.dni)}</small> ${verifBadge}</td>
         <td>${escapeHtml(r.tipoHabitacion)}</td>
         <td style="white-space:nowrap">
-          <input id="hab_${codSafe}" value="${escapeHtml(r.numeroHabitacion || '')}" placeholder="Ej: 204" class="input-hab">
-          <button class="btn-sm btn-confirmar" data-asignar-hab="${codSafe}">OK</button>
+          ${puedeOperar
+            ? `<input id="hab_${codSafe}" value="${escapeHtml(r.numeroHabitacion || '')}" placeholder="Ej: 204" class="input-hab"><button class="btn-sm btn-confirmar" data-asignar-hab="${codSafe}">OK</button>`
+            : `<b>${escapeHtml(r.numeroHabitacion || '—')}</b>`}
         </td>
         <td>${escapeHtml(r.fechaEntrada)} → ${escapeHtml(r.fechaSalida)}</td>
         <td>${Number(r.noches || 0)}</td>
@@ -210,9 +221,9 @@ async function renderReservas() {
         </td>
         <td style="white-space:nowrap">
           <button class="btn-sm btn-qr-ver" data-ver-qr="${codSafe}">QR</button>
-          ${r.estado !== 'Confirmada' ? `<button class="btn-sm btn-confirmar" data-estado-cod="${codSafe}" data-estado-val="Confirmada">${escapeHtml(tSafe('mon_confirmar'))}</button> ` : ''}
-          ${r.estado !== 'Cancelada' ? `<button class="btn-sm btn-cancelar" data-estado-cod="${codSafe}" data-estado-val="Cancelada">${escapeHtml(tSafe('mon_cancelar'))}</button> ` : ''}
-          <button class="btn-sm btn-eliminar" data-del-cod="${codSafe}">${escapeHtml(tSafe('mon_eliminar'))}</button>
+          ${puedeOperar && r.estado !== 'Confirmada' ? `<button class="btn-sm btn-confirmar" data-estado-cod="${codSafe}" data-estado-val="Confirmada">${escapeHtml(tSafe('mon_confirmar'))}</button> ` : ''}
+          ${puedeOperar && r.estado !== 'Cancelada' ? `<button class="btn-sm btn-cancelar" data-estado-cod="${codSafe}" data-estado-val="Cancelada">${escapeHtml(tSafe('mon_cancelar'))}</button> ` : ''}
+          ${puedeEliminar ? `<button class="btn-sm btn-eliminar" data-del-cod="${codSafe}">${escapeHtml(tSafe('mon_eliminar'))}</button>` : ''}
         </td>
       </tr>`;
     }).join('');
@@ -367,30 +378,55 @@ async function renderHabitacionesAdmin() {
   }
 }
 
-// ── 3. Calendario Dinámico (20 habitaciones por piso) ──
+// ── 3. Calendario Moderno & Responsivo (20 habitaciones por piso) ──
 function renderCalendario() {
   const hoy = new Date();
   if (!calAnio) { calAnio = hoy.getFullYear(); calMes = hoy.getMonth() + 1; }
+  if (!calOpen && habitacionesActuales.length) { calOpen = habitacionesActuales[0].id; }
+
   document.getElementById('dashTitulo').textContent = tSafe('cal_titulo') || 'Calendario de habitaciones';
   document.getElementById('dashContenido').innerHTML = `
-    <div class="cal-top">
-      <button class="btn-cal-nav" id="btnCalPrev">◀</button>
-      <span class="cal-mes-label" id="calMesLabel"></span>
-      <button class="btn-cal-nav" id="btnCalNext">▶</button>
-      <button class="btn-cal-hoy" id="btnCalHoy">Hoy</button>
-      <span class="cal-leyenda">
+    <div class="cal-toolbar-card">
+      <div class="cal-nav-group">
+        <button type="button" class="btn-cal-nav" id="btnCalPrev" aria-label="Mes anterior">‹</button>
+        <span class="cal-mes-label" id="calMesLabel"></span>
+        <button type="button" class="btn-cal-nav" id="btnCalNext" aria-label="Mes siguiente">›</button>
+        <button type="button" class="btn-cal-hoy" id="btnCalHoy">Hoy</button>
+      </div>
+      <div class="cal-floor-pills" id="calFloorPills">
+        ${[0, 1, 2, 3, 4].map(p => `<button type="button" class="cal-fpill ${calPisoFiltro === p ? 'activo' : ''}" data-cal-piso="${p}">${p === 0 ? 'Todos' : 'Piso ' + p}</button>`).join('')}
+      </div>
+      <div class="cal-leyenda">
         <span class="cal-leg-item"><span class="cal-dot cal-libre"></span>${escapeHtml(tSafe('cal_libre'))}</span>
         <span class="cal-leg-item"><span class="cal-dot cal-reservada"></span>${escapeHtml(tSafe('cal_reservada'))}</span>
         <span class="cal-leg-item"><span class="cal-dot cal-mantenimiento"></span>${escapeHtml(tSafe('cal_mantenimiento'))}</span>
-      </span>
+      </div>
     </div>
-    <div class="cal-badges" id="calBadges"></div>
-    <div class="cal-panel" id="calPanel" style="display:none"><div id="calPanelInner"></div></div>`;
+
+    <div class="cal-workspace">
+      <div class="cal-rooms-pane">
+        <div class="cal-pane-title">Habitaciones <small id="calRoomsCount"></small></div>
+        <div class="cal-badges" id="calBadges"></div>
+      </div>
+      <div class="cal-panel" id="calPanel">
+        <div id="calPanelInner" class="cal-panel-placeholder">Seleccione una habitación para ver su calendario mensual.</div>
+      </div>
+    </div>`;
 
   document.getElementById('btnCalPrev')?.addEventListener('click', () => calNav(-1));
   document.getElementById('btnCalNext')?.addEventListener('click', () => calNav(1));
   document.getElementById('btnCalHoy')?.addEventListener('click', calHoy);
-  cargarBadges();
+  document.querySelectorAll('[data-cal-piso]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      calPisoFiltro = Number(btn.dataset.calPiso);
+      document.querySelectorAll('[data-cal-piso]').forEach(b => b.classList.toggle('activo', Number(b.dataset.calPiso) === calPisoFiltro));
+      cargarBadges();
+    });
+  });
+
+  cargarBadges().then(() => {
+    if (calOpen) renderPanelCalendarioHab(calOpen);
+  });
 }
 
 function calNav(d) {
@@ -398,15 +434,13 @@ function calNav(d) {
   if (calMes > 12) { calMes = 1; calAnio++; }
   if (calMes < 1) { calMes = 12; calAnio--; }
   calCache = null;
-  if (calOpen) abrirCalHab(calOpen);
-  else cargarBadges();
+  cargarBadges().then(() => { if (calOpen) renderPanelCalendarioHab(calOpen); });
 }
 
 function calHoy() {
   const h = new Date(); calAnio = h.getFullYear(); calMes = h.getMonth() + 1;
   calCache = null;
-  if (calOpen) abrirCalHab(calOpen);
-  else cargarBadges();
+  cargarBadges().then(() => { if (calOpen) renderPanelCalendarioHab(calOpen); });
 }
 
 async function obtenerDatosCalendario() {
@@ -433,7 +467,10 @@ async function cargarBadges() {
 
   const numDias = new Date(calAnio, calMes, 0).getDate();
   const datos = await obtenerDatosCalendario();
-  const lista = habitacionesActuales;
+  const lista = habitacionesActuales.filter(h => calPisoFiltro === 0 || Number(h.piso) === calPisoFiltro);
+
+  const countEl = document.getElementById('calRoomsCount');
+  if (countEl) countEl.textContent = `(${lista.length})`;
 
   cont.innerHTML = lista.map(hab => {
     let ocu = 0;
@@ -441,34 +478,55 @@ async function cargarBadges() {
       const f = `${calAnio}-${String(calMes).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       if (datos[hab.id + '_' + f]?.estado === 'reservada') ocu++;
     }
+    const pct = Math.round((ocu / numDias) * 100);
+    const catCls = `cat-${(hab.tipo || 'simple').toLowerCase()}`;
     const estadoCl = ocu === 0 ? 'badge-libre' : ocu >= numDias ? 'badge-full' : 'badge-partial';
-    return `<div class="cal-badge ${estadoCl}${calOpen === hab.id ? ' badge-activo' : ''}" data-cal-hab="${escapeHtml(hab.id)}">
-      <span class="badge-id">${escapeHtml(hab.numero || hab.id)}</span>
-      <span class="badge-tipo">${escapeHtml(hab.tipo)}</span>
-      <span class="badge-ocu">P${Number(hab.piso || 1)} · ${ocu}/${numDias}</span>
-    </div>`;
+    return `<button type="button" class="cal-badge ${estadoCl}${calOpen === hab.id ? ' badge-activo' : ''}" data-cal-hab="${escapeHtml(hab.id)}">
+      <div class="cal-badge-top">
+        <span class="badge-id">${escapeHtml(hab.numero || hab.id)}</span>
+        <span class="cal-badge-piso">P${Number(hab.piso || 1)}</span>
+      </div>
+      <span class="arch-cat-pill ${catCls}">${escapeHtml(hab.tipo)}</span>
+      <div class="cal-badge-bar"><span style="width:${pct}%"></span></div>
+      <span class="badge-ocu">${ocu}/${numDias} días</span>
+    </button>`;
   }).join('');
 
   cont.querySelectorAll('[data-cal-hab]').forEach(el => el.addEventListener('click', () => abrirCalHab(el.dataset.calHab)));
 }
 
 async function abrirCalHab(habId) {
-  const panel = document.getElementById('calPanel');
-  const inner = document.getElementById('calPanelInner');
-  if (!panel || !inner) return;
-  if (calOpen === habId) { calOpen = null; panel.style.display = 'none'; cargarBadges(); return; }
   calOpen = habId;
-  cargarBadges();
+  await cargarBadges();
+  await renderPanelCalendarioHab(habId);
+}
 
+async function renderPanelCalendarioHab(habId) {
+  const inner = document.getElementById('calPanelInner');
+  if (!inner) return;
   const hab = habitacionesActuales.find(h => String(h.id) === String(habId));
   if (!hab) return;
+
   const numDias = new Date(calAnio, calMes, 0).getDate();
   const hoy = new Date();
   const datos = await obtenerDatosCalendario();
-
   const primerDow = (new Date(calAnio, calMes - 1, 1).getDay() + 6) % 7;
-  let calHtml = `<div class="panel-hdr"><span class="panel-id">Hab. ${escapeHtml(hab.numero || hab.id)}</span><span class="panel-tipo">${escapeHtml(hab.tipo)}</span><span class="panel-piso">Piso ${hab.piso} · Ala ${escapeHtml(hab.ala || 'Norte')}</span><button class="panel-close" id="btnCloseCalPanel">✕</button></div>`;
-  calHtml += '<div class="mini-cal-header">' + DIAS_CAL.map(d => `<span class="mini-cal-dow">${d}</span>`).join('') + '</div><div class="mini-cal-dias">';
+  const catCls = `cat-${(hab.tipo || 'simple').toLowerCase()}`;
+
+  let calHtml = `
+    <div class="panel-hdr">
+      <div class="panel-hdr-info">
+        <div class="panel-hdr-top">
+          <span class="panel-id">Habitación ${escapeHtml(hab.numero || hab.id)}</span>
+          <span class="arch-cat-pill ${catCls}">${escapeHtml(hab.tipo)}</span>
+        </div>
+        <span class="panel-piso">Piso ${Number(hab.piso || 1)} · Ala ${escapeHtml(hab.ala || 'Norte')} · ${escapeHtml(hab.vista || 'Vista Andina')}</span>
+      </div>
+      <span class="panel-mes-chip">${MESES_CAL[calMes - 1]} ${calAnio}</span>
+    </div>
+    <div class="mini-cal-header">${DIAS_CAL.map(d => `<span class="mini-cal-dow">${d}</span>`).join('')}</div>
+    <div class="mini-cal-dias">`;
+
   for (let p = 0; p < primerDow; p++) calHtml += '<span class="mini-cal-vacio"></span>';
 
   let ocu = 0, mant = 0;
@@ -476,24 +534,41 @@ async function abrirCalHab(habId) {
     const fecha = `${calAnio}-${String(calMes).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
     const dato = datos[hab.id + '_' + fecha];
     const estado = dato ? dato.estado : '';
+    const reservaCod = dato && dato.reserva ? dato.reserva : '';
     if (estado === 'reservada') ocu++;
     if (estado === 'mantenimiento') mant++;
     const esHoy = d === hoy.getDate() && calMes === hoy.getMonth() + 1 && calAnio === hoy.getFullYear();
-    const cls = ['mini-cal-dia', esHoy ? 'hoy' : '', estado === 'reservada' ? 'reservada' : (estado === 'mantenimiento' ? 'mantenimiento' : '')].filter(Boolean).join(' ');
-    calHtml += `<span class="${cls}" data-hab="${escapeHtml(hab.id)}" data-fecha="${fecha}" data-estado="${escapeHtml(estado)}">${d}</span>`;
+    const cls = ['mini-cal-dia', esHoy ? 'hoy' : '', estado === 'reservada' ? 'reservada' : (estado === 'mantenimiento' ? 'mantenimiento' : 'libre')].filter(Boolean).join(' ');
+    const title = estado === 'reservada'
+      ? `Reservada (${reservaCod || 'Activa'})`
+      : estado === 'mantenimiento'
+        ? 'Mantenimiento — clic para liberar'
+        : 'Libre — clic para bloquear por mantenimiento';
+    calHtml += `<button type="button" class="${cls}" title="${escapeHtml(title)}" data-hab="${escapeHtml(hab.id)}" data-fecha="${fecha}" data-estado="${escapeHtml(estado)}">
+      <span>${d}</span>
+      ${estado === 'reservada' ? '<i class="cal-cell-dot"></i>' : ''}
+    </button>`;
   }
   calHtml += '</div>';
+
   const libre = numDias - ocu - mant;
-  calHtml += `<div class="panel-stats"><span class="ps-libre">${libre} libre${libre !== 1 ? 's' : ''}</span>${ocu ? `<span class="ps-ocu">${ocu} reservado${ocu !== 1 ? 's' : ''}</span>` : ''}${mant ? `<span class="ps-mant">${mant} mant.</span>` : ''}</div>`;
+  calHtml += `
+    <div class="panel-stats">
+      <span class="ps-pill ps-libre">● ${libre} libre${libre !== 1 ? 's' : ''}</span>
+      <span class="ps-pill ps-ocu">● ${ocu} reservado${ocu !== 1 ? 's' : ''}</span>
+      <span class="ps-pill ps-mant">● ${mant} mantenimiento</span>
+    </div>
+    <p class="panel-hint">Haz clic en cualquier día libre para bloquearlo por mantenimiento o en uno bloqueado para liberarlo.</p>`;
 
   inner.innerHTML = calHtml;
-  panel.style.display = 'block';
-  document.getElementById('btnCloseCalPanel')?.addEventListener('click', () => { calOpen = null; panel.style.display = 'none'; cargarBadges(); });
   inner.querySelectorAll('.mini-cal-dia').forEach(el => el.addEventListener('click', () => toggleMiniCal(el)));
 }
 
 async function toggleMiniCal(el) {
-  if (el.dataset.estado === 'reservada') return;
+  if (el.dataset.estado === 'reservada') {
+    showToast('Día ocupado por una reserva activa.', 'info', 2200);
+    return;
+  }
   try {
     const res = await fetchAdmin(API_RESERVAS + '/api/calendario/toggle', {
       method: 'POST',
@@ -501,15 +576,10 @@ async function toggleMiniCal(el) {
     });
     if (!res.ok) return;
     const r = await res.json();
-    if (r.accion === 'liberada') {
-      el.className = el.className.replace(/reservada|mantenimiento/g, '').trim();
-      el.dataset.estado = '';
-    } else {
-      el.className += ' ' + (r.estado === 'mantenimiento' ? 'mantenimiento' : 'reservada');
-      el.dataset.estado = r.estado;
-    }
     calCache = null;
-    cargarBadges();
+    showToast(r.accion === 'liberada' ? `Día ${el.dataset.fecha} liberado.` : `Día ${el.dataset.fecha} bloqueado (mantenimiento).`, 'ok', 2000);
+    await cargarBadges();
+    await renderPanelCalendarioHab(el.dataset.hab);
   } catch (e) {}
 }
 

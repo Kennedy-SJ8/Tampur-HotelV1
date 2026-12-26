@@ -101,13 +101,13 @@ public class AdminController {
     }
 
     @GetMapping("/dashboard")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'RECEPCION')")
+    @PreAuthorize("hasAnyRole('SUPERADMIN', 'CAJA')")
     public Map<String, Object> dashboardEjecutivo() {
         return analyticsService.construirDashboardEjecutivo();
     }
 
     @GetMapping(value = "/export/reservas.csv", produces = "text/csv; charset=UTF-8")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'RECEPCION')")
+    @PreAuthorize("hasAnyRole('SUPERADMIN', 'CAJA')")
     public ResponseEntity<String> exportarCsv(HttpServletRequest request) {
         auditLogService.registrarActual("EXPORTAR_CSV", "admin/export/reservas.csv", "Descarga de reservas CSV", obtenerIp(request));
         return ResponseEntity.ok()

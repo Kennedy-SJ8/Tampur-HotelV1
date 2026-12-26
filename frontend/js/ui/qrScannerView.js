@@ -122,8 +122,8 @@ export async function renderQrScanner() {
     <div class="qr-panel-card" style="margin-top:20px;">
       <div class="qr-panel-head">
         <div>
-          <h3>Bitácora Auditable de Escaneos QR</h3>
-          <p class="qr-sub">Registro histórico en Supabase con hora de Perú, operador y método.</p>
+          <h3>Bitácora QR · Última Operación Aceptada</h3>
+          <p class="qr-sub">Muestra el último Check-in o Check-out aceptado por cada reserva.</p>
         </div>
         <button type="button" class="btn-sm btn-confirmar" id="btnQrExportCsv">⬇ Exportar CSV</button>
       </div>

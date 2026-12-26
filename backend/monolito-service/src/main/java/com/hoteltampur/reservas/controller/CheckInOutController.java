@@ -304,9 +304,17 @@ public class CheckInOutController {
         return construirResumen();
     }
 
+    /** Bitácora limpia: conserva únicamente el último escaneo QR aceptado por cada reserva. */
     @GetMapping("/historial")
     public List<EventoQrEntity> obtenerHistorial() {
-        return eventoQrRepo.findTop200ByOrderByCreadoEnDesc();
+        List<EventoQrEntity> todos = eventoQrRepo.findTop200ByOrderByCreadoEnDesc();
+        Map<String, EventoQrEntity> ultimoPorReserva = new LinkedHashMap<>();
+        for (EventoQrEntity ev : todos) {
+            if (ev.getCodigoReserva() != null) {
+                ultimoPorReserva.putIfAbsent(ev.getCodigoReserva().toUpperCase(), ev);
+            }
+        }
+        return new ArrayList<>(ultimoPorReserva.values());
     }
 
     private Map<String, Object> construirResumen() {

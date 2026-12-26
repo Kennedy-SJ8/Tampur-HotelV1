@@ -99,17 +99,21 @@ public class BackofficeController {
 
     @GetMapping("/bitacora/reservas")
     public List<Map<String, Object>> bitacoraReservas() {
-        return reservaRepository.findAll().stream().map(r -> {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("codigo", r.getCodigo());
-            m.put("huesped", r.getNombre());
-            m.put("habitacion", r.getTipoHabitacion());
-            m.put("numeroHabitacion", r.getNumeroHabitacion());
-            m.put("fechas", r.getFechaEntrada() + " → " + r.getFechaSalida());
-            m.put("total", r.getTotal());
-            m.put("estado", r.getEstado());
-            m.put("estadoEstadia", r.getEstadoEstadia());
-            return m;
-        }).collect(Collectors.toList());
+        return reservaRepository.findAll().stream()
+                .filter(r -> "Confirmada".equalsIgnoreCase(r.getEstado()))
+                .sorted(Comparator.comparing(ReservaEntity::getCreadoEn,
+                        Comparator.nullsLast(Comparator.reverseOrder())))
+                .map(r -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("codigo", r.getCodigo());
+                    m.put("huesped", r.getNombre());
+                    m.put("habitacion", r.getTipoHabitacion());
+                    m.put("numeroHabitacion", r.getNumeroHabitacion());
+                    m.put("fechas", r.getFechaEntrada() + " → " + r.getFechaSalida());
+                    m.put("total", r.getTotal());
+                    m.put("estado", r.getEstado());
+                    m.put("estadoEstadia", r.getEstadoEstadia());
+                    return m;
+                }).collect(Collectors.toList());
     }
 }

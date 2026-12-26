@@ -74,8 +74,8 @@ public class ReservasController {
                                               HttpServletRequest req) {
         String estado = body.getOrDefault("estado", "");
         ResponseEntity<?> res = reservaService.actualizarEstado(codigo, estado);
-        if (res.getStatusCode().is2xxSuccessful()) {
-            auditLogService.registrarActual("CAMBIO_ESTADO_RESERVA", "reservas/" + codigo, "Nuevo estado: " + estado, req.getRemoteAddr());
+        if (res.getStatusCode().is2xxSuccessful() && "Confirmada".equalsIgnoreCase(estado)) {
+            auditLogService.registrarActual("RESERVA_ACEPTADA", "reservas/" + codigo, "Confirmada por recepción", req.getRemoteAddr());
         }
         return res;
     }
@@ -94,7 +94,7 @@ public class ReservasController {
     }
 
     @DeleteMapping("/reservas/{codigo}")
-    @PreAuthorize("hasAnyRole('SUPERADMIN', 'RECEPCION')")
+    @PreAuthorize("hasRole('SUPERADMIN')")
     public ResponseEntity<Void> eliminarReserva(@PathVariable String codigo, HttpServletRequest req) {
         boolean ok = reservaService.eliminarReserva(codigo);
         if (ok) {

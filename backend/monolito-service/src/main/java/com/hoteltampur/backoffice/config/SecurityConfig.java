@@ -25,11 +25,11 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Configuración oficial de Spring Security 6:
- * - Stateless JWT (HS256)
- * - RBAC con roles SUPERADMIN, RECEPCION, HOUSEKEEPING
- * - BCryptPasswordEncoder
- * - Cabeceras de seguridad HTTP y CORS controlado por entorno
+ * Spring Security 6 con delegación estricta de responsabilidades por rol (RBAC):
+ * - SUPERADMIN   : Control total (usuarios, auditoría, tarifas, eliminar reservas, reportes, operación)
+ * - RECEPCION    : Operación huéspedes (QR Check-in/Out, confirmar/cancelar reservas, calendario, plano, limpieza)
+ * - CAJA         : Finanzas y reportes (Dashboard ADR/RevPAR, Caja/Ingresos, lectura reservas, exportar CSV)
+ * - HOUSEKEEPING : Limpieza diaria y estado de limpieza en plano de habitaciones
  */
 @Configuration
 @EnableWebSecurity
@@ -91,14 +91,14 @@ public class SecurityConfig {
                         .accessDeniedHandler((req, res, deniedEx) -> {
                             res.setStatus(HttpServletResponse.SC_FORBIDDEN);
                             res.setContentType("application/json; charset=UTF-8");
-                            res.getWriter().write("{\"error\":\"Acceso denegado. Su rol no tiene permisos para esta operación.\"}");
+                            res.getWriter().write("{\"error\":\"Acceso denegado. Su rol no tiene permiso para esta operación.\"}");
                         })
                 )
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         // Salud y observabilidad
                         .requestMatchers(HttpMethod.GET, "/api/health", "/actuator/health", "/actuator/info").permitAll()
-                        // Rutas públicas para huéspedes
+                        // Endpoints públicos de huéspedes
                         .requestMatchers(HttpMethod.GET,
                                 "/api/habitaciones",
                                 "/api/disponibilidad",
@@ -112,18 +112,34 @@ public class SecurityConfig {
                                 "/api/admin/login",
                                 "/api/admin/refresh",
                                 "/api/admin/logout").permitAll()
-                        // Rutas exclusivas SUPERADMIN
+
+                        // Solo SUPERADMIN: usuarios, auditoría, tarifas, borrado definitivo de reservas
                         .requestMatchers("/api/admin/usuarios", "/api/admin/usuarios/*/estado", "/api/admin/auditoria", "/api/admin/precios")
                         .hasRole("SUPERADMIN")
-                        // Cambio de propia clave y perfil autenticado (cualquier rol admin)
+                        .requestMatchers(HttpMethod.DELETE, "/api/reservas/**")
+                        .hasRole("SUPERADMIN")
+
+                        // Perfil y cambio de clave propia: cualquier rol autenticado
                         .requestMatchers("/api/admin/me", "/api/admin/usuarios/mi-clave")
-                        .hasAnyRole("SUPERADMIN", "RECEPCION", "HOUSEKEEPING")
-                        // Limpieza (incluye rol HOUSEKEEPING)
-                        .requestMatchers("/api/limpieza/**")
-                        .hasAnyRole("SUPERADMIN", "RECEPCION", "HOUSEKEEPING")
-                        // Resto del Backoffice y operación hotelera
-                        .requestMatchers("/api/**")
+                        .hasAnyRole("SUPERADMIN", "RECEPCION", "CAJA", "HOUSEKEEPING")
+
+                        // Finanzas y reportes: SUPERADMIN y CAJA
+                        .requestMatchers("/api/admin/dashboard", "/api/admin/export/**", "/api/reportes/**")
+                        .hasAnyRole("SUPERADMIN", "CAJA")
+
+                        // Lectura de reservas: SUPERADMIN, RECEPCION y CAJA
+                        .requestMatchers(HttpMethod.GET, "/api/reservas/**", "/api/bitacora/**")
+                        .hasAnyRole("SUPERADMIN", "RECEPCION", "CAJA")
+
+                        // Operación de reservas, calendario y QR: SUPERADMIN y RECEPCION
+                        .requestMatchers("/api/checkin-out/**", "/api/calendario/**", "/api/reservas/**")
                         .hasAnyRole("SUPERADMIN", "RECEPCION")
+
+                        // Ocupación (plano) y Limpieza: SUPERADMIN, RECEPCION y HOUSEKEEPING
+                        .requestMatchers("/api/limpieza/**", "/api/ocupacion/**")
+                        .hasAnyRole("SUPERADMIN", "RECEPCION", "HOUSEKEEPING")
+
+                        .requestMatchers("/api/**").hasRole("SUPERADMIN")
                         .anyRequest().permitAll()
                 )
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)

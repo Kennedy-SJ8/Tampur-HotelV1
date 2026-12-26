@@ -131,11 +131,12 @@ export async function renderSeguridadAdmin() {
         </div>
         <div class="fila">
           <div class="campo-form"><label>Usuario</label><input type="text" id="newUsrUser" placeholder="recepcion1"></div>
-          <div class="campo-form"><label>Rol</label>
+          <div class="campo-form"><label>Rol (Responsabilidad)</label>
             <select id="newUsrRol">
-              <option value="RECEPCION">RECEPCION (Reservas + QR + Plano)</option>
-              <option value="HOUSEKEEPING">HOUSEKEEPING (Solo Limpieza)</option>
-              <option value="SUPERADMIN">SUPERADMIN (Control Total)</option>
+              <option value="RECEPCION">RECEPCION — QR, Reservas, Calendario y Plano</option>
+              <option value="CAJA">CAJA — Dashboard ADR/RevPAR, Caja y CSV</option>
+              <option value="HOUSEKEEPING">HOUSEKEEPING — Limpieza y Estado de Habitaciones</option>
+              <option value="SUPERADMIN">SUPERADMIN — Control Total y Auditoría</option>
             </select>
           </div>
         </div>
@@ -147,6 +148,28 @@ export async function renderSeguridadAdmin() {
       </div>` : ''}
     </div>
 
+    <div class="qr-panel-card" style="margin-top:20px;">
+      <div class="qr-panel-head">
+        <div>
+          <h3>Matriz de Responsabilidades por Rol (RBAC)</h3>
+          <p class="qr-sub">Permisos delegados y aplicados estrictamente por Spring Security 6 en el backend.</p>
+        </div>
+      </div>
+      <div class="tabla-wrap">
+        <table class="tabla">
+          <thead>
+            <tr><th>Rol</th><th>Dashboard &amp; Caja</th><th>Check-in/Out QR</th><th>Reservas</th><th>Calendario &amp; Plano</th><th>Limpieza</th><th>Tarifas / Usuarios / Auditoría</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><span class="badge-estadia in">SUPERADMIN</span></td><td>Total + CSV</td><td>Total</td><td>Total + Eliminar</td><td>Total</td><td>Total</td><td><b>Control Total</b></td></tr>
+            <tr><td><span class="badge-estadia out">RECEPCION</span></td><td>—</td><td>Escanear In/Out</td><td>Confirmar / Cancelar / Hab.</td><td>Total</td><td>Supervisión</td><td>Solo mi contraseña</td></tr>
+            <tr><td><span class="badge-estadia pend">CAJA</span></td><td>Total + CSV</td><td>—</td><td>Solo lectura</td><td>—</td><td>—</td><td>Solo mi contraseña</td></tr>
+            <tr><td><span class="chip-metodo">HOUSEKEEPING</span></td><td>—</td><td>—</td><td>—</td><td>Solo Plano</td><td>Iniciar / Completar</td><td>Solo mi contraseña</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     ${esSuper ? `
     <div class="qr-panel-card" style="margin-top:20px;">
       <div class="qr-panel-head"><div><h3>Operadores Registrados</h3><p class="qr-sub">Gestión de accesos activos con contraseñas BCrypt.</p></div></div>
@@ -154,8 +177,8 @@ export async function renderSeguridadAdmin() {
     </div>
 
     <div class="qr-panel-card" style="margin-top:20px;">
-      <div class="qr-panel-head"><div><h3>Bitácora de Auditoría de Seguridad</h3><p class="qr-sub">Registro en Supabase de inicios de sesión, escaneos QR y cambios críticos.</p></div></div>
-      <div id="secAuditTable">Cargando auditoría...</div>
+      <div class="qr-panel-head"><div><h3>Bitácora de Operaciones Aceptadas</h3><p class="qr-sub">Conserva únicamente la última operación aceptada por cada recurso (sin ruido ni intentos fallidos).</p></div></div>
+      <div id="secAuditTable">Cargando bitácora...</div>
     </div>` : ''}
   `;
 

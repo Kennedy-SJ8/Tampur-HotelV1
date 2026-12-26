@@ -15,7 +15,7 @@ import java.util.*;
 @Service
 public class AdminUsuarioService {
 
-    private static final Set<String> ROLES_VALIDOS = Set.of("SUPERADMIN", "RECEPCION", "HOUSEKEEPING");
+    private static final Set<String> ROLES_VALIDOS = Set.of("SUPERADMIN", "RECEPCION", "CAJA", "HOUSEKEEPING");
 
     public record UsuarioDTO(String id, String usuario, String nombre, String rol,
                              boolean activo, LocalDateTime ultimoAcceso, LocalDateTime creadoEn) {}
@@ -52,7 +52,7 @@ public class AdminUsuarioService {
         }
         String rolNorm = (rol == null ? "RECEPCION" : rol.trim().toUpperCase());
         if (!ROLES_VALIDOS.contains(rolNorm)) {
-            throw new IllegalArgumentException("Rol inválido. Use SUPERADMIN, RECEPCION o HOUSEKEEPING.");
+            throw new IllegalArgumentException("Rol inválido. Use SUPERADMIN, RECEPCION, CAJA o HOUSEKEEPING.");
         }
         String usr = usuario.trim().toLowerCase();
         if (repo.existsByUsuarioIgnoreCase(usr)) {
