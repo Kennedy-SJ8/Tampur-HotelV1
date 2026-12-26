@@ -1,0 +1,678 @@
+// SRP: Panel Administrativo (Auth, Monitoreo de Reservas, Plano 4 Pisos, Calendario Dinámico 20 Hab, Limpieza, Caja, Tarifas).
+
+import { API_RESERVAS, API_BACKOFFICE, fetchAdmin, fetchWithTimeout, getAdminToken, getAdminRefreshToken, getAdminProfile, setAdminSession, setOnUnauthorized } from '../core/apiClient.js';
+import { escapeHtml, formatearFechaHora, construirQrPayload, badgeEstadoEstadia, showToast } from '../core/utils.js';
+import { TARIFAS, habitacionesActuales, getHabitacionesLocalAdmin, setHabitacionesLocalAdmin, cargarTarifasLocales, sincronizarHabitacionesDesdeServidor } from '../services/hotelCatalog.js';
+import { createFloorPlanController } from './floorPlanView.js';
+import { renderQrScanner, detenerCamaraQr } from './qrScannerView.js';
+import { renderDashboardEjecutivo, renderSeguridadAdmin } from './adminSecurityView.js';
+import { mostrarPaseEnVisor } from './bookingModal.js';
+
+let reservasCacheAdmin = [];
+let adminFloorController = null;
+let calAnio, calMes, calCache = null, calCacheKey = '', calOpen = null;
+const MESES_CAL = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+const DIAS_CAL = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+
+function tSafe(k) { return typeof window.t === 'function' ? window.t(k) : k; }
+function getReservasLocal() { return JSON.parse(localStorage.getItem('tampur_reservas') || '[]'); }
+function setReservasLocal(r) { localStorage.setItem('tampur_reservas', JSON.stringify(r)); }
+
+export function showAdminError(msg) {
+  const el = document.getElementById('aError');
+  if (el) { el.textContent = msg; el.classList.add('visible'); }
+}
+function hideAdminError() { document.getElementById('aError')?.classList.remove('visible'); }
+
+export function abrirAdmin() {
+  if (getAdminToken()) entrarDash();
+  else document.getElementById('adminLogin')?.classList.add('abierto');
+}
+
+export function cerrarAdmin() {
+  detenerCamaraQr();
+  document.getElementById('adminLogin')?.classList.remove('abierto');
+  document.getElementById('adminDash')?.classList.remove('abierto');
+}
+
+export function toggleAdminPw() {
+  const inp = document.getElementById('aClave');
+  const icoOpen = inp.parentElement.querySelector('.pw-ico-open');
+  const icoHide = inp.parentElement.querySelector('.pw-ico-hide');
+  if (inp.type === 'password') { inp.type = 'text'; icoOpen.style.display = 'none'; icoHide.style.display = 'block'; }
+  else { inp.type = 'password'; icoOpen.style.display = 'block'; icoHide.style.display = 'none'; }
+}
+
+export async function loginAdmin() {
+  const u = document.getElementById('aUsuario').value.trim();
+  const c = document.getElementById('aClave').value;
+  const btn = document.getElementById('btnAdminLogin');
+  hideAdminError();
+  if (!u || !c) { showAdminError('Ingrese usuario y contraseña.'); return; }
+  btn.disabled = true;
+  btn.querySelector('.btn-text').style.display = 'none';
+  btn.querySelector('.btn-loading').style.display = 'inline';
+  try {
+    const res = await fetchWithTimeout(API_BACKOFFICE + '/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ usuario: u, clave: c })
+    }, 20000);
+    if (res.ok) {
+      const data = await res.json();
+      setAdminSession(data);
+      document.getElementById('adminLogin').classList.remove('abierto');
+      document.getElementById('aClave').value = '';
+      entrarDash();
+    } else {
+      const data = await res.json().catch(() => null);
+      showAdminError((data && data.error) ? data.error : 'Usuario o contraseña incorrectos.');
+    }
+  } catch (e) {
+    showAdminError('No se pudo conectar con el servidor.');
+  }
+  btn.disabled = false;
+  btn.querySelector('.btn-text').style.display = 'inline';
+  btn.querySelector('.btn-loading').style.display = 'none';
+}
+
+function aplicarRbacSidebar() {
+  const perfil = getAdminProfile() || { usuario: 'admin', rol: 'SUPERADMIN' };
+  const roleTag = document.getElementById('adminRoleBadge');
+  if (roleTag) roleTag.textContent = `${perfil.usuario} · ${perfil.rol}`;
+
+  const rol = (perfil.rol || 'SUPERADMIN').toUpperCase();
+  const permitidasPorRol = {
+    SUPERADMIN: ['dashboard', 'qr', 'reservas', 'calendario', 'habitaciones', 'limpieza', 'caja', 'tarifas', 'seguridad'],
+    RECEPCION: ['dashboard', 'qr', 'reservas', 'calendario', 'habitaciones', 'limpieza', 'caja', 'seguridad'],
+    HOUSEKEEPING: ['limpieza', 'seguridad']
+  };
+  const permitidas = permitidasPorRol[rol] || permitidasPorRol.RECEPCION;
+  document.querySelectorAll('.admin-shell aside button[data-tab]').forEach(btn => {
+    btn.style.display = permitidas.includes(btn.dataset.tab) ? 'flex' : 'none';
+  });
+  return permitidas[0] || 'dashboard';
+}
+
+function entrarDash() {
+  document.getElementById('adminDash')?.classList.add('abierto');
+  const tabInicial = aplicarRbacSidebar();
+  cambiarTab(tabInicial);
+}
+
+export function salirAdmin() {
+  detenerCamaraQr();
+  const tk = getAdminToken();
+  const rt = getAdminRefreshToken();
+  if (tk || rt) {
+    fetch(API_BACKOFFICE + '/api/admin/logout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: tk, refreshToken: rt })
+    }).catch(() => {});
+  }
+  setAdminSession(null);
+  cerrarAdmin();
+}
+
+export function cambiarTab(tab) {
+  if (tab !== 'qr') detenerCamaraQr();
+  document.querySelectorAll('.admin-shell aside button[data-tab]').forEach(b => b.classList.toggle('activo', b.dataset.tab === tab));
+  if (tab === 'dashboard') renderDashboardEjecutivo();
+  else if (tab === 'qr') renderQrScanner();
+  else if (tab === 'reservas') renderReservas();
+  else if (tab === 'calendario') renderCalendario();
+  else if (tab === 'habitaciones') renderHabitacionesAdmin();
+  else if (tab === 'limpieza') renderLimpieza();
+  else if (tab === 'caja') renderCaja();
+  else if (tab === 'tarifas') renderTarifas();
+  else if (tab === 'seguridad') renderSeguridadAdmin();
+}
+
+export function renderAdminPanel() {
+  const activo = document.querySelector('.admin-shell aside button.activo');
+  if (activo) cambiarTab(activo.dataset.tab);
+}
+
+// ── 1. Monitoreo de Reservas ──
+async function renderReservas() {
+  document.getElementById('dashTitulo').textContent = tSafe('mon_titulo') || 'Monitoreo de reservas';
+  const cont = document.getElementById('dashContenido');
+  try {
+    const res = await fetchAdmin(API_RESERVAS + '/api/reservas');
+    if (!res.ok) throw new Error('offline');
+    const rs = await res.json();
+    reservasCacheAdmin = rs;
+    if (!rs.length) {
+      cont.innerHTML = '<p style="color:#888">' + escapeHtml(tSafe('mon_sin_reservas')) + '</p>';
+      return;
+    }
+
+    const conf = rs.filter(r => r.estado === 'Confirmada');
+    const pend = rs.filter(r => r.estado === 'Pendiente');
+    const ingConf = conf.reduce((s, r) => s + Number(r.total || 0), 0);
+    const alojados = rs.filter(r => r.estadoEstadia === 'CHECKED_IN').length;
+    const checkinHoy = rs.filter(r => r.checkinHoy).length;
+    const checkoutHoy = rs.filter(r => r.checkoutHoy).length;
+
+    const kpis = `
+      <div class="tarjetas-kpi">
+        <div class="kpi"><div class="num">${rs.length}</div><div class="lbl">${escapeHtml(tSafe('mon_total'))}</div></div>
+        <div class="kpi"><div class="num">${conf.length}</div><div class="lbl">${escapeHtml(tSafe('mon_confirmadas'))}</div></div>
+        <div class="kpi"><div class="num">${pend.length}</div><div class="lbl">${escapeHtml(tSafe('mon_pendientes'))}</div></div>
+        <div class="kpi"><div class="num">${alojados}</div><div class="lbl">En Hotel (QR)</div></div>
+        <div class="kpi"><div class="num">S/ ${Number(ingConf).toLocaleString('en-US')}</div><div class="lbl">${escapeHtml(tSafe('mon_ingresos'))}</div></div>
+        ${checkinHoy ? `<div class="kpi kpi-alert"><div class="num">${checkinHoy}</div><div class="lbl">${escapeHtml(tSafe('mon_checkin_hoy'))}</div></div>` : ''}
+        ${checkoutHoy ? `<div class="kpi kpi-alert"><div class="num">${checkoutHoy}</div><div class="lbl">${escapeHtml(tSafe('mon_checkout_hoy'))}</div></div>` : ''}
+      </div>`;
+
+    const filtros = `
+      <div class="filtro-bar">
+        <input type="text" id="filtroReservas" placeholder="${escapeHtml(tSafe('mon_buscar'))}" class="filtro-input">
+        <select id="filtroEstado" class="filtro-select">
+          <option value="">${escapeHtml(tSafe('mon_filtro_estado'))}</option>
+          <option value="Pendiente">${escapeHtml(tSafe('mon_filtro_pend'))}</option>
+          <option value="Confirmada">${escapeHtml(tSafe('mon_filtro_conf'))}</option>
+          <option value="Cancelada">${escapeHtml(tSafe('mon_filtro_canc'))}</option>
+        </select>
+        <button type="button" class="btn-sm btn-confirmar" id="btnIrQr" style="margin-left:auto;">📷 Ir a Escáner QR</button>
+      </div>`;
+
+    const filas = rs.map(r => {
+      const codSafe = escapeHtml(r.codigo);
+      const pagoIcon = r.metodoPago === 'yape'
+        ? `<span class="badge-pago yape">${escapeHtml(tSafe('mon_badge_yape'))}</span>`
+        : r.metodoPago === 'plin'
+          ? `<span class="badge-pago plin">${escapeHtml(tSafe('mon_badge_plin'))}</span>`
+          : `<span class="badge-pago efectivo">${escapeHtml(tSafe('mon_badge_efectivo'))}</span>`;
+      const hoyBadge = r.checkinHoy ? `<span class="badge-hoy checkin">${escapeHtml(tSafe('mon_checkin_hoy'))}</span>`
+        : r.checkoutHoy ? `<span class="badge-hoy checkout">${escapeHtml(tSafe('mon_checkout_hoy'))}</span>` : '';
+      const verifBadge = r.documentoVerificado ? `<span class="badge-verif" title="Verificado con Decolecta">✓ ${escapeHtml(r.tipoDocumento || 'DNI')}</span>` : '';
+
+      return `
+      <tr>
+        <td><b>${codSafe}</b>${hoyBadge}</td>
+        <td>${escapeHtml(r.nombre)}<br><small style="color:var(--text-muted)">${escapeHtml(r.tipoDocumento || 'DNI')}: ${escapeHtml(r.dni)}</small> ${verifBadge}</td>
+        <td>${escapeHtml(r.tipoHabitacion)}</td>
+        <td style="white-space:nowrap">
+          <input id="hab_${codSafe}" value="${escapeHtml(r.numeroHabitacion || '')}" placeholder="Ej: 204" class="input-hab">
+          <button class="btn-sm btn-confirmar" data-asignar-hab="${codSafe}">OK</button>
+        </td>
+        <td>${escapeHtml(r.fechaEntrada)} → ${escapeHtml(r.fechaSalida)}</td>
+        <td>${Number(r.noches || 0)}</td>
+        <td>S/ ${Number(r.total || 0).toLocaleString('en-US')}</td>
+        <td>${pagoIcon}</td>
+        <td><span class="estado ${escapeHtml(r.estado)}">${escapeHtml(r.estado)}</span></td>
+        <td>
+          ${badgeEstadoEstadia(r.estadoEstadia)}
+          ${r.checkinRealEn ? `<div class="estadia-ts">In: ${escapeHtml(formatearFechaHora(r.checkinRealEn))}</div>` : ''}
+          ${r.checkoutRealEn ? `<div class="estadia-ts">Out: ${escapeHtml(formatearFechaHora(r.checkoutRealEn))}</div>` : ''}
+        </td>
+        <td style="white-space:nowrap">
+          <button class="btn-sm btn-qr-ver" data-ver-qr="${codSafe}">QR</button>
+          ${r.estado !== 'Confirmada' ? `<button class="btn-sm btn-confirmar" data-estado-cod="${codSafe}" data-estado-val="Confirmada">${escapeHtml(tSafe('mon_confirmar'))}</button> ` : ''}
+          ${r.estado !== 'Cancelada' ? `<button class="btn-sm btn-cancelar" data-estado-cod="${codSafe}" data-estado-val="Cancelada">${escapeHtml(tSafe('mon_cancelar'))}</button> ` : ''}
+          <button class="btn-sm btn-eliminar" data-del-cod="${codSafe}">${escapeHtml(tSafe('mon_eliminar'))}</button>
+        </td>
+      </tr>`;
+    }).join('');
+
+    cont.innerHTML = kpis + filtros + `
+      <div class="tabla-wrap">
+        <table class="tabla" id="tablaReservas">
+          <thead>
+            <tr>
+              <th>${escapeHtml(tSafe('mon_th_codigo'))}</th>
+              <th>${escapeHtml(tSafe('mon_th_huesped'))}</th>
+              <th>${escapeHtml(tSafe('mon_th_tipo'))}</th>
+              <th>${escapeHtml(tSafe('mon_th_hab'))}</th>
+              <th>${escapeHtml(tSafe('mon_th_fechas'))}</th>
+              <th>${escapeHtml(tSafe('mon_th_noches'))}</th>
+              <th>${escapeHtml(tSafe('mon_th_total'))}</th>
+              <th>${escapeHtml(tSafe('mon_th_pago'))}</th>
+              <th>${escapeHtml(tSafe('mon_th_estado'))}</th>
+              <th>${escapeHtml(tSafe('mon_th_estadia'))}</th>
+              <th>${escapeHtml(tSafe('mon_th_acciones'))}</th>
+            </tr>
+          </thead>
+          <tbody>${filas}</tbody>
+        </table>
+      </div>`;
+
+    document.getElementById('btnIrQr')?.addEventListener('click', () => cambiarTab('qr'));
+    const filtrar = () => {
+      const q = (document.getElementById('filtroReservas')?.value || '').toLowerCase();
+      const st = document.getElementById('filtroEstado')?.value || '';
+      document.querySelectorAll('#tablaReservas tbody tr').forEach(tr => {
+        const matchQ = !q || tr.textContent.toLowerCase().includes(q);
+        const matchS = !st || tr.querySelector('.estado')?.textContent === st;
+        tr.style.display = matchQ && matchS ? '' : 'none';
+      });
+    };
+    let deb;
+    document.getElementById('filtroReservas')?.addEventListener('input', () => { clearTimeout(deb); deb = setTimeout(filtrar, 180); });
+    document.getElementById('filtroEstado')?.addEventListener('change', filtrar);
+
+    cont.querySelectorAll('[data-ver-qr]').forEach(b => b.addEventListener('click', () => {
+      const r = reservasCacheAdmin.find(x => x.codigo === b.dataset.verQr);
+      if (r) mostrarPaseEnVisor({ ...r, qrPayload: construirQrPayload(r.codigo, r.qrToken || r.codigo) }, true);
+    }));
+    cont.querySelectorAll('[data-asignar-hab]').forEach(b => b.addEventListener('click', () => asignarHabitacion(b.dataset.asignarHab)));
+    cont.querySelectorAll('[data-estado-cod]').forEach(b => b.addEventListener('click', () => accionReservaBackend(b.dataset.estadoCod, b.dataset.estadoVal)));
+    cont.querySelectorAll('[data-del-cod]').forEach(b => b.addEventListener('click', () => eliminarReservaBackend(b.dataset.delCod)));
+  } catch (e) {
+    if (e.message === '401') return;
+    renderReservasLocal();
+  }
+}
+
+async function accionReservaBackend(codigo, estado) {
+  if (!confirm(`¿Desea ${estado === 'Confirmada' ? 'confirmar' : 'cancelar'} la reserva ${codigo}?`)) return;
+  try {
+    await fetchAdmin(API_RESERVAS + '/api/reservas/' + encodeURIComponent(codigo) + '/estado', {
+      method: 'PATCH',
+      body: JSON.stringify({ estado })
+    });
+    showToast(`Reserva ${codigo} actualizada a ${estado}.`, 'ok');
+  } catch (e) {}
+  calCache = null;
+  renderReservas();
+}
+
+async function asignarHabitacion(codigo) {
+  const inp = document.getElementById('hab_' + codigo);
+  const num = inp ? inp.value.trim() : '';
+  if (!num) { showToast('Ingrese el número de habitación (ej. 101, 204, 403).', 'warn'); return; }
+  try {
+    const res = await fetchAdmin(API_RESERVAS + '/api/reservas/' + encodeURIComponent(codigo) + '/habitacion', {
+      method: 'PATCH',
+      body: JSON.stringify({ numeroHabitacion: num })
+    });
+    if (!res.ok) throw new Error('bad');
+    showToast(`Habitación ${num} asignada a ${codigo}.`, 'ok');
+  } catch (e) {
+    if (e.message !== '401') showToast('No se pudo asignar la habitación.', 'err');
+  }
+  renderReservas();
+}
+
+async function eliminarReservaBackend(codigo) {
+  if (!confirm(`¿Eliminar permanentemente la reserva ${codigo}?`)) return;
+  try {
+    await fetchAdmin(API_RESERVAS + '/api/reservas/' + encodeURIComponent(codigo), { method: 'DELETE' });
+    showToast(`Reserva ${codigo} eliminada.`, 'ok');
+  } catch (e) {}
+  calCache = null;
+  renderReservas();
+}
+
+function renderReservasLocal() {
+  const cont = document.getElementById('dashContenido');
+  const rs = getReservasLocal();
+  if (!rs.length) { cont.innerHTML = '<p style="color:#888">No hay reservas aún (sin conexión al servidor).</p>'; return; }
+  const filas = rs.map((r, i) => `
+    <tr>
+      <td><b>${escapeHtml(r.codigo)}</b></td>
+      <td>${escapeHtml(r.nombre)}<br><small>DNI: ${escapeHtml(r.dni)}</small></td>
+      <td>${escapeHtml(r.habitacion)}</td>
+      <td>${escapeHtml(r.llegada)} → ${escapeHtml(r.salida)}</td>
+      <td>${Number(r.noches || 0)}</td>
+      <td>S/ ${Number(r.total || 0).toLocaleString('en-US')}</td>
+      <td><span class="estado ${escapeHtml(r.estado)}">${escapeHtml(r.estado)}</span></td>
+      <td><button class="btn-sm btn-eliminar" data-del-local="${i}">Eliminar</button></td>
+    </tr>`).join('');
+  cont.innerHTML = `<div class="tabla-wrap"><table class="tabla"><thead><tr><th>Código</th><th>Huésped</th><th>Habitación</th><th>Fechas</th><th>Noches</th><th>Total</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>${filas}</tbody></table></div>`;
+  cont.querySelectorAll('[data-del-local]').forEach(b => b.addEventListener('click', () => {
+    const arr = getReservasLocal();
+    arr.splice(Number(b.dataset.delLocal), 1);
+    setReservasLocal(arr);
+    renderReservasLocal();
+  }));
+}
+
+// ── 2. Plano Arquitectónico de Habitaciones (4 Pisos · 20 Habitaciones) ──
+async function renderHabitacionesAdmin() {
+  document.getElementById('dashTitulo').textContent = 'Plano Arquitectónico · 4 Pisos (20 Habitaciones)';
+  document.getElementById('dashContenido').innerHTML = '<div id="adminFloorPlanRoot"></div>';
+
+  adminFloorController = createFloorPlanController({
+    containerId: 'adminFloorPlanRoot',
+    mode: 'admin',
+    onChangeStatus: async (id, nuevoEstado, desdeServidor) => {
+      if (desdeServidor) {
+        try {
+          const res = await fetchAdmin(API_BACKOFFICE + '/api/ocupacion/' + encodeURIComponent(id) + '/estado', {
+            method: 'PATCH',
+            body: JSON.stringify({ estado: nuevoEstado })
+          });
+          if (res.ok) showToast(`Habitación ${id} → ${nuevoEstado}`, 'ok', 2200);
+        } catch (e) {}
+      } else {
+        const local = getHabitacionesLocalAdmin();
+        const found = local.find(x => String(x.id) === String(id));
+        if (found) { found.estado = nuevoEstado; setHabitacionesLocalAdmin(local); }
+      }
+      renderHabitacionesAdmin();
+    }
+  });
+
+  try {
+    const res = await fetchAdmin(API_BACKOFFICE + '/api/ocupacion');
+    if (!res.ok) throw new Error('offline');
+    const habs = await res.json();
+    adminFloorController.setData(habs, true);
+  } catch (e) {
+    if (e.message === '401') return;
+    adminFloorController.setData(getHabitacionesLocalAdmin(), false);
+  }
+}
+
+// ── 3. Calendario Dinámico (20 habitaciones por piso) ──
+function renderCalendario() {
+  const hoy = new Date();
+  if (!calAnio) { calAnio = hoy.getFullYear(); calMes = hoy.getMonth() + 1; }
+  document.getElementById('dashTitulo').textContent = tSafe('cal_titulo') || 'Calendario de habitaciones';
+  document.getElementById('dashContenido').innerHTML = `
+    <div class="cal-top">
+      <button class="btn-cal-nav" id="btnCalPrev">◀</button>
+      <span class="cal-mes-label" id="calMesLabel"></span>
+      <button class="btn-cal-nav" id="btnCalNext">▶</button>
+      <button class="btn-cal-hoy" id="btnCalHoy">Hoy</button>
+      <span class="cal-leyenda">
+        <span class="cal-leg-item"><span class="cal-dot cal-libre"></span>${escapeHtml(tSafe('cal_libre'))}</span>
+        <span class="cal-leg-item"><span class="cal-dot cal-reservada"></span>${escapeHtml(tSafe('cal_reservada'))}</span>
+        <span class="cal-leg-item"><span class="cal-dot cal-mantenimiento"></span>${escapeHtml(tSafe('cal_mantenimiento'))}</span>
+      </span>
+    </div>
+    <div class="cal-badges" id="calBadges"></div>
+    <div class="cal-panel" id="calPanel" style="display:none"><div id="calPanelInner"></div></div>`;
+
+  document.getElementById('btnCalPrev')?.addEventListener('click', () => calNav(-1));
+  document.getElementById('btnCalNext')?.addEventListener('click', () => calNav(1));
+  document.getElementById('btnCalHoy')?.addEventListener('click', calHoy);
+  cargarBadges();
+}
+
+function calNav(d) {
+  calMes += d;
+  if (calMes > 12) { calMes = 1; calAnio++; }
+  if (calMes < 1) { calMes = 12; calAnio--; }
+  calCache = null;
+  if (calOpen) abrirCalHab(calOpen);
+  else cargarBadges();
+}
+
+function calHoy() {
+  const h = new Date(); calAnio = h.getFullYear(); calMes = h.getMonth() + 1;
+  calCache = null;
+  if (calOpen) abrirCalHab(calOpen);
+  else cargarBadges();
+}
+
+async function obtenerDatosCalendario() {
+  const key = calAnio + '-' + calMes;
+  if (calCache && calCacheKey === key) return calCache;
+  let datos = {};
+  try {
+    const res = await fetchWithTimeout(API_RESERVAS + '/api/calendario?anio=' + calAnio + '&mes=' + calMes, {}, 12000);
+    if (res.ok) {
+      const arr = await res.json();
+      arr.forEach(d => { datos[d.habitacion + '_' + d.fecha] = d; });
+    }
+  } catch (e) {}
+  calCache = datos;
+  calCacheKey = key;
+  return datos;
+}
+
+async function cargarBadges() {
+  const cont = document.getElementById('calBadges');
+  if (!cont) return;
+  const ml = document.getElementById('calMesLabel');
+  if (ml) ml.textContent = MESES_CAL[calMes - 1] + ' ' + calAnio;
+
+  const numDias = new Date(calAnio, calMes, 0).getDate();
+  const datos = await obtenerDatosCalendario();
+  const lista = habitacionesActuales;
+
+  cont.innerHTML = lista.map(hab => {
+    let ocu = 0;
+    for (let d = 1; d <= numDias; d++) {
+      const f = `${calAnio}-${String(calMes).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      if (datos[hab.id + '_' + f]?.estado === 'reservada') ocu++;
+    }
+    const estadoCl = ocu === 0 ? 'badge-libre' : ocu >= numDias ? 'badge-full' : 'badge-partial';
+    return `<div class="cal-badge ${estadoCl}${calOpen === hab.id ? ' badge-activo' : ''}" data-cal-hab="${escapeHtml(hab.id)}">
+      <span class="badge-id">${escapeHtml(hab.numero || hab.id)}</span>
+      <span class="badge-tipo">${escapeHtml(hab.tipo)}</span>
+      <span class="badge-ocu">P${Number(hab.piso || 1)} · ${ocu}/${numDias}</span>
+    </div>`;
+  }).join('');
+
+  cont.querySelectorAll('[data-cal-hab]').forEach(el => el.addEventListener('click', () => abrirCalHab(el.dataset.calHab)));
+}
+
+async function abrirCalHab(habId) {
+  const panel = document.getElementById('calPanel');
+  const inner = document.getElementById('calPanelInner');
+  if (!panel || !inner) return;
+  if (calOpen === habId) { calOpen = null; panel.style.display = 'none'; cargarBadges(); return; }
+  calOpen = habId;
+  cargarBadges();
+
+  const hab = habitacionesActuales.find(h => String(h.id) === String(habId));
+  if (!hab) return;
+  const numDias = new Date(calAnio, calMes, 0).getDate();
+  const hoy = new Date();
+  const datos = await obtenerDatosCalendario();
+
+  const primerDow = (new Date(calAnio, calMes - 1, 1).getDay() + 6) % 7;
+  let calHtml = `<div class="panel-hdr"><span class="panel-id">Hab. ${escapeHtml(hab.numero || hab.id)}</span><span class="panel-tipo">${escapeHtml(hab.tipo)}</span><span class="panel-piso">Piso ${hab.piso} · Ala ${escapeHtml(hab.ala || 'Norte')}</span><button class="panel-close" id="btnCloseCalPanel">✕</button></div>`;
+  calHtml += '<div class="mini-cal-header">' + DIAS_CAL.map(d => `<span class="mini-cal-dow">${d}</span>`).join('') + '</div><div class="mini-cal-dias">';
+  for (let p = 0; p < primerDow; p++) calHtml += '<span class="mini-cal-vacio"></span>';
+
+  let ocu = 0, mant = 0;
+  for (let d = 1; d <= numDias; d++) {
+    const fecha = `${calAnio}-${String(calMes).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const dato = datos[hab.id + '_' + fecha];
+    const estado = dato ? dato.estado : '';
+    if (estado === 'reservada') ocu++;
+    if (estado === 'mantenimiento') mant++;
+    const esHoy = d === hoy.getDate() && calMes === hoy.getMonth() + 1 && calAnio === hoy.getFullYear();
+    const cls = ['mini-cal-dia', esHoy ? 'hoy' : '', estado === 'reservada' ? 'reservada' : (estado === 'mantenimiento' ? 'mantenimiento' : '')].filter(Boolean).join(' ');
+    calHtml += `<span class="${cls}" data-hab="${escapeHtml(hab.id)}" data-fecha="${fecha}" data-estado="${escapeHtml(estado)}">${d}</span>`;
+  }
+  calHtml += '</div>';
+  const libre = numDias - ocu - mant;
+  calHtml += `<div class="panel-stats"><span class="ps-libre">${libre} libre${libre !== 1 ? 's' : ''}</span>${ocu ? `<span class="ps-ocu">${ocu} reservado${ocu !== 1 ? 's' : ''}</span>` : ''}${mant ? `<span class="ps-mant">${mant} mant.</span>` : ''}</div>`;
+
+  inner.innerHTML = calHtml;
+  panel.style.display = 'block';
+  document.getElementById('btnCloseCalPanel')?.addEventListener('click', () => { calOpen = null; panel.style.display = 'none'; cargarBadges(); });
+  inner.querySelectorAll('.mini-cal-dia').forEach(el => el.addEventListener('click', () => toggleMiniCal(el)));
+}
+
+async function toggleMiniCal(el) {
+  if (el.dataset.estado === 'reservada') return;
+  try {
+    const res = await fetchAdmin(API_RESERVAS + '/api/calendario/toggle', {
+      method: 'POST',
+      body: JSON.stringify({ habitacion: el.dataset.hab, fecha: el.dataset.fecha })
+    });
+    if (!res.ok) return;
+    const r = await res.json();
+    if (r.accion === 'liberada') {
+      el.className = el.className.replace(/reservada|mantenimiento/g, '').trim();
+      el.dataset.estado = '';
+    } else {
+      el.className += ' ' + (r.estado === 'mantenimiento' ? 'mantenimiento' : 'reservada');
+      el.dataset.estado = r.estado;
+    }
+    calCache = null;
+    cargarBadges();
+  } catch (e) {}
+}
+
+// ── 4. Limpieza del Día ──
+async function renderLimpieza() {
+  document.getElementById('dashTitulo').textContent = tSafe('limp_titulo');
+  const cont = document.getElementById('dashContenido');
+  try {
+    const [resLimp, resRes] = await Promise.all([
+      fetchAdmin(API_BACKOFFICE + '/api/limpieza'),
+      fetchAdmin(API_RESERVAS + '/api/reservas')
+    ]);
+    if (!resLimp.ok) throw new Error('offline');
+    const habitaciones = await resLimp.json();
+    const rs = resRes.ok ? await resRes.json() : [];
+    const confirmadas = rs.filter(r => r.estado === 'Confirmada');
+    pintarLimpieza(habitaciones, true, confirmadas);
+  } catch (e) {
+    if (e.message === '401') return;
+    cont.innerHTML = '<div class="qr-alert warn">No se pudo conectar al servidor para cargar la lista de limpieza.</div>';
+  }
+}
+
+function pintarLimpieza(habitaciones, desdeServidor, confirmadas) {
+  const cont = document.getElementById('dashContenido');
+  const totalLimpiadas = habitaciones.filter(h => h.limpieza === 'limpiada').length;
+  const total = habitaciones.length;
+  const pct = total ? Math.round((totalLimpiadas / total) * 100) : 100;
+  const porPiso = {};
+  habitaciones.forEach(h => { (porPiso[h.piso] = porPiso[h.piso] || []).push(h); });
+
+  const bloquesPiso = Object.keys(porPiso).sort().map(piso => {
+    const filas = porPiso[piso].sort((a, b) => a.numero - b.numero).map(h => {
+      const esLimpiada = h.limpieza === 'limpiada';
+      const prio = h.prioridad === 1 ? '🔴' : h.prioridad === 2 ? '🟡' : '⚪';
+      const flujo = h.estadoFlujo || 'pendiente';
+      const btnFlujo = flujo === 'pendiente'
+        ? `<button class="btn-sm btn-confirmar" data-limp-iniciar="${Number(h.numero)}">Iniciar</button>`
+        : flujo === 'en_curso'
+          ? `<button class="btn-sm btn-confirmar" data-limp-completar="${Number(h.numero)}">Completar</button>`
+          : '<span class="flujo-completada">✓</span>';
+      return `
+      <div class="limp-card ${esLimpiada ? 'limpiada' : ''}">
+        <div class="limp-card-top">
+          <span>${prio} <b>${Number(h.numero)}</b></span>
+          <span>${escapeHtml(h.tipo)}</span>
+        </div>
+        <div style="font-size:.8rem;color:var(--text-muted);margin:6px 0;">
+          ${escapeHtml(h.estado)} ${h.horaInicio ? `· ${escapeHtml(h.horaInicio)}${h.horaFin ? '→' + escapeHtml(h.horaFin) : ''}` : ''}
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
+          ${btnFlujo}
+          <input type="checkbox" ${esLimpiada ? 'checked' : ''} data-limp-check="${Number(h.numero)}">
+        </div>
+      </div>`;
+    }).join('');
+    return `<div class="limp-piso" style="margin-top:18px;"><h3 style="margin-bottom:10px;">Piso ${escapeHtml(piso)}</h3><div class="limp-grid">${filas}</div></div>`;
+  }).join('');
+
+  cont.innerHTML = `
+    <div class="tarjetas-kpi">
+      <div class="kpi"><div class="num">${total}</div><div class="lbl">Para limpiar hoy</div></div>
+      <div class="kpi"><div class="num">${totalLimpiadas}</div><div class="lbl">Ya limpiadas</div></div>
+      <div class="kpi"><div class="num">${total - totalLimpiadas}</div><div class="lbl">Pendientes</div></div>
+      <div class="kpi"><div class="num">${pct}%</div><div class="lbl">Progreso</div></div>
+    </div>
+    <div style="margin-bottom:16px;"><button class="btn btn-primario" id="btnImprimirLimp">Imprimir lista</button></div>
+    ${confirmadas.length ? `<p style="font-size:.86rem;color:var(--text-muted);margin-bottom:12px;">Reservas confirmadas activas: <b>${confirmadas.length}</b></p>` : ''}
+    ${bloquesPiso}`;
+
+  document.getElementById('btnImprimirLimp')?.addEventListener('click', () => window.print());
+  cont.querySelectorAll('[data-limp-iniciar]').forEach(b => b.addEventListener('click', () => actualizarLimpieza(b.dataset.limpIniciar, { estadoFlujo: 'en_curso' })));
+  cont.querySelectorAll('[data-limp-completar]').forEach(b => b.addEventListener('click', () => actualizarLimpieza(b.dataset.limpCompletar, { limpiada: true, estadoFlujo: 'completada' })));
+  cont.querySelectorAll('[data-limp-check]').forEach(cb => cb.addEventListener('change', () => actualizarLimpieza(cb.dataset.limpCheck, { limpiada: cb.checked })));
+}
+
+async function actualizarLimpieza(numero, payload) {
+  try {
+    await fetchAdmin(API_BACKOFFICE + '/api/limpieza/' + numero + '/estado', {
+      method: 'PATCH',
+      body: JSON.stringify(payload)
+    });
+  } catch (e) {}
+  renderLimpieza();
+}
+
+// ── 5. Caja e Ingresos ──
+async function renderCaja() {
+  document.getElementById('dashTitulo').textContent = 'Control de caja e ingresos';
+  const cont = document.getElementById('dashContenido');
+  let rs;
+  try {
+    const res = await fetchAdmin(API_RESERVAS + '/api/reservas');
+    if (!res.ok) throw new Error('offline');
+    rs = await res.json();
+  } catch (e) {
+    if (e.message === '401') return;
+    rs = getReservasLocal();
+  }
+  const confirmadas = rs.filter(r => r.estado === 'Confirmada');
+  const pendientes = rs.filter(r => r.estado === 'Pendiente');
+  const canceladas = rs.filter(r => r.estado === 'Cancelada');
+  const ingConf = confirmadas.reduce((s, r) => s + Number(r.total || 0), 0);
+  const ingPend = pendientes.reduce((s, r) => s + Number(r.total || 0), 0);
+  cont.innerHTML = `
+    <div class="tarjetas-kpi">
+      <div class="kpi"><div class="num">S/ ${Number(ingConf + ingPend).toLocaleString('en-US')}</div><div class="lbl">Proyectado (confirmadas + pendientes)</div></div>
+      <div class="kpi"><div class="num">S/ ${Number(ingConf).toLocaleString('en-US')}</div><div class="lbl">Ingresos confirmados</div></div>
+      <div class="kpi"><div class="num">${rs.length}</div><div class="lbl">Reservas totales</div></div>
+    </div>
+    <div class="tarjetas-kpi">
+      <div class="kpi"><div class="num">${pendientes.length}</div><div class="lbl">Pendientes</div></div>
+      <div class="kpi"><div class="num">${confirmadas.length}</div><div class="lbl">Confirmadas</div></div>
+      <div class="kpi"><div class="num">${canceladas.length}</div><div class="lbl">Canceladas</div></div>
+    </div>`;
+}
+
+// ── 6. Gestión de Tarifas ──
+function renderTarifas() {
+  document.getElementById('dashTitulo').textContent = 'Gestión de tarifas';
+  const cur = JSON.parse(localStorage.getItem('tampur_tarifas') || JSON.stringify(TARIFAS));
+  document.getElementById('dashContenido').innerHTML = `
+    <div class="formulario" style="max-width:440px">
+      <p style="color:var(--gris);font-size:.9rem;margin-bottom:16px">Configure el precio por noche para cada categoría (aplica a los 4 pisos).</p>
+      <div class="campo-form"><label>Habitación Simple (S/ por noche)</label><input type="number" id="tSimple" value="${Number(cur.simple)}" min="0" step="1"></div>
+      <div class="campo-form"><label>Habitación Matrimonial (S/ por noche)</label><input type="number" id="tMatrimonial" value="${Number(cur.matrimonial)}" min="0" step="1"></div>
+      <div class="campo-form"><label>Habitación Queen (S/ por noche)</label><input type="number" id="tQueen" value="${Number(cur.queen)}" min="0" step="1"></div>
+      <div class="campo-form"><label>Habitación King (S/ por noche)</label><input type="number" id="tKing" value="${Number(cur.king)}" min="0" step="1"></div>
+      <button class="btn btn-primario" id="btnGuardarTarifas">Guardar tarifas</button>
+    </div>`;
+  document.getElementById('btnGuardarTarifas')?.addEventListener('click', guardarTarifas);
+}
+
+async function guardarTarifas() {
+  const s = +document.getElementById('tSimple').value;
+  const m = +document.getElementById('tMatrimonial').value;
+  const q = +document.getElementById('tQueen').value;
+  const k = +document.getElementById('tKing').value;
+  if ([s, m, q, k].some(v => isNaN(v) || v < 0)) {
+    showToast('Ingrese valores numéricos válidos.', 'warn');
+    return;
+  }
+  const nuevas = { simple: s, matrimonial: m, queen: q, king: k };
+  localStorage.setItem('tampur_tarifas', JSON.stringify(nuevas));
+  Object.assign(TARIFAS, nuevas);
+  try {
+    await fetchAdmin(API_RESERVAS + '/api/admin/precios', {
+      method: 'PATCH',
+      body: JSON.stringify({ Simple: s, Matrimonial: m, Queen: q, King: k })
+    });
+    await sincronizarHabitacionesDesdeServidor();
+  } catch (e) {}
+  cargarTarifasLocales();
+  showToast('Tarifas actualizadas en los 4 pisos.', 'ok');
+}
+
+export function initAdminListeners() {
+  setOnUnauthorized(msg => {
+    cerrarAdmin();
+    document.getElementById('adminLogin')?.classList.add('abierto');
+    showAdminError(msg);
+  });
+  ['aUsuario', 'aClave'].forEach(id => {
+    document.getElementById(id)?.addEventListener('keydown', e => { if (e.key === 'Enter') loginAdmin(); });
+  });
+}

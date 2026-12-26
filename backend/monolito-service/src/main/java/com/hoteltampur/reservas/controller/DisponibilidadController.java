@@ -1,7 +1,6 @@
 package com.hoteltampur.reservas.controller;
 
 import com.hoteltampur.reservas.model.DisponibilidadEntity;
-import com.hoteltampur.reservas.model.ReservaEntity;
 import com.hoteltampur.reservas.repository.DisponibilidadRepository;
 import com.hoteltampur.reservas.repository.ReservaRepository;
 import org.springframework.http.ResponseEntity;
@@ -9,14 +8,15 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.time.temporal.ChronoUnit;
+import java.time.ZoneId;
 import java.util.*;
-import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/calendario")
 @CrossOrigin(origins = "*", methods = {RequestMethod.GET, RequestMethod.POST, RequestMethod.PATCH, RequestMethod.DELETE, RequestMethod.OPTIONS}, allowedHeaders = "*")
 public class DisponibilidadController {
+
+    private static final ZoneId ZONA_LIMA = ZoneId.of("America/Lima");
 
     private final DisponibilidadRepository repo;
     private final ReservaRepository reservaRepo;
@@ -29,14 +29,13 @@ public class DisponibilidadController {
     /** Obtener disponibilidad del mes: combina tabla disponibilidad + reservas activas. */
     @GetMapping
     public List<Map<String, Object>> obtener(@RequestParam(required = false) Integer anio,
-                                              @RequestParam(required = false) Integer mes) {
+                                             @RequestParam(required = false) Integer mes) {
         YearMonth ym = (anio != null && mes != null)
                 ? YearMonth.of(anio, mes)
-                : YearMonth.now();
+                : YearMonth.now(ZONA_LIMA);
         LocalDate inicio = ym.atDay(1);
         LocalDate fin = ym.atEndOfMonth();
 
-        // Mapa de datos de la tabla disponibilidad
         Map<String, Map<String, Object>> mapa = new LinkedHashMap<>();
         repo.findByFechaBetween(inicio, fin).forEach(d -> {
             String clave = d.getNumeroHabitacion() + "_" + d.getFecha().toString();
@@ -48,40 +47,38 @@ public class DisponibilidadController {
             mapa.put(clave, m);
         });
 
-        // Agregar reservas activas (Pendiente o Confirmada) que NO estén ya en disponibilidad
         try {
-            reservaRepo.findAll().stream()
-                .filter(r -> r.getNumeroHabitacion() != null && !r.getNumeroHabitacion().isBlank())
-                .filter(r -> !"Cancelada".equals(r.getEstado()))
-                .filter(r -> r.getFechaEntrada() != null && r.getFechaSalida() != null)
-                .filter(r -> !r.getFechaEntrada().isAfter(fin) && !r.getFechaSalida().isBefore(inicio))
-                .forEach(r -> {
-                    LocalDate entrada = r.getFechaEntrada().isBefore(inicio) ? inicio : r.getFechaEntrada();
-                    LocalDate salida = r.getFechaSalida().isAfter(fin.plusDays(1)) ? fin.plusDays(1) : r.getFechaSalida();
-                    String numero = r.getNumeroHabitacion();
-                    LocalDate f = entrada;
-                    while (f.isBefore(salida)) {
-                        String clave = numero + "_" + f.toString();
-                        if (!mapa.containsKey(clave)) {
-                            Map<String, Object> m = new HashMap<>();
-                            m.put("habitacion", numero);
-                            m.put("fecha", f.toString());
-                            m.put("estado", "reservada");
-                            m.put("reserva", r.getCodigo());
-                            mapa.put(clave, m);
+            reservaRepo.findActivasEnRango(inicio, fin).stream()
+                    .filter(r -> r.getNumeroHabitacion() != null && !r.getNumeroHabitacion().isBlank())
+                    .filter(r -> !"CHECKED_OUT".equalsIgnoreCase(r.getEstadoEstadia()))
+                    .filter(r -> r.getFechaEntrada() != null && r.getFechaSalida() != null)
+                    .forEach(r -> {
+                        LocalDate entrada = r.getFechaEntrada().isBefore(inicio) ? inicio : r.getFechaEntrada();
+                        LocalDate salida = r.getFechaSalida().isAfter(fin.plusDays(1)) ? fin.plusDays(1) : r.getFechaSalida();
+                        String numero = r.getNumeroHabitacion();
+                        LocalDate f = entrada;
+                        while (f.isBefore(salida)) {
+                            String clave = numero + "_" + f.toString();
+                            if (!mapa.containsKey(clave)) {
+                                Map<String, Object> m = new HashMap<>();
+                                m.put("habitacion", numero);
+                                m.put("fecha", f.toString());
+                                m.put("estado", "reservada");
+                                m.put("reserva", r.getCodigo());
+                                mapa.put(clave, m);
+                            }
+                            f = f.plusDays(1);
                         }
-                        f = f.plusDays(1);
-                    }
-                });
-        } catch (Exception e) {
-            // Si falla la query de reservas, solo mostrar datos de disponibilidad
+                    });
+        } catch (Exception ignored) {
         }
 
         return new ArrayList<>(mapa.values());
     }
 
-    /** Marcar fechas como reservada (automático al crear reserva). */
+    /** Marcar fechas como reservada (requiere autenticación admin). */
     @PostMapping("/reservar")
+    @SuppressWarnings("unchecked")
     public ResponseEntity<?> reservarFechas(@RequestBody Map<String, Object> body) {
         String habitacion = (String) body.get("habitacion");
         String codigoReserva = (String) body.get("codigoReserva");
@@ -95,8 +92,7 @@ public class DisponibilidadController {
         for (String f : fechas) {
             LocalDate fecha = LocalDate.parse(f);
             String id = habitacion + "_" + f;
-            DisponibilidadEntity existing = repo.findById(id).orElse(null);
-            if (existing == null) {
+            if (!repo.existsById(id)) {
                 entidades.add(new DisponibilidadEntity(id, habitacion, fecha, "reservada", codigoReserva));
             }
         }
@@ -128,7 +124,7 @@ public class DisponibilidadController {
         }
     }
 
-    /** Liberar fechas de una reserva (al cancelar/eliminar). */
+    /** Liberar fechas de una reserva (requiere autenticación admin). */
     @DeleteMapping("/reserva/{codigo}")
     public ResponseEntity<?> liberarReserva(@PathVariable String codigo) {
         repo.deleteByCodigoReserva(codigo);

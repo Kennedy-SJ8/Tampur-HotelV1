@@ -2,7 +2,7 @@ name: keepalive
 
 on:
   schedule:
-    - cron: '*/4 * * * *'
+    - cron: '*/10 * * * *'
   workflow_dispatch:
 
 jobs:
@@ -11,6 +11,5 @@ jobs:
     steps:
       - name: Despertar tampur-monolito
         run: |
-          curl -sS -o /dev/null -m 60 https://tampur-monolito.onrender.com/api/habitaciones || true
-          sleep 10
+          curl -sS -f -o /dev/null -m 60 https://tampur-monolito.onrender.com/api/health || \
           curl -sS -o /dev/null -m 60 https://tampur-monolito.onrender.com/api/habitaciones || true

@@ -1,9 +1,12 @@
 package com.hoteltampur.pagos.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.hoteltampur.shared.port.NotificacionPagoPort;
+import com.hoteltampur.shared.util.HtmlSanitizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.net.URI;
@@ -16,34 +19,37 @@ import java.util.List;
 import java.util.Map;
 
 @Service
-public class PagosCorreoService {
+public class PagosCorreoService implements NotificacionPagoPort {
 
     private static final Logger log = LoggerFactory.getLogger(PagosCorreoService.class);
     private static final String FROM_EMAIL = "kennedyjacay17@gmail.com";
     private static final String FROM_NAME = "Hotel Támpur";
 
     private final String apiKey;
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper;
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .build();
 
-    public PagosCorreoService(@Value("${BREVO_API_KEY:${SENDGRID_API_KEY:}}") String apiKey) {
+    public PagosCorreoService(@Value("${BREVO_API_KEY:${SENDGRID_API_KEY:}}") String apiKey,
+                              ObjectMapper objectMapper) {
         this.apiKey = apiKey != null ? apiKey.trim() : "";
+        this.objectMapper = objectMapper;
     }
 
+    @Override
+    @Async("emailTaskExecutor")
     public void enviarConfirmacionPago(String correo, String nombre, String codigoReserva,
-                                       String voucher, String metodo, Double monto) {
-        if (correo == null || correo.isBlank()) {
-            return;
-        }
-        if (apiKey == null || apiKey.isBlank()) {
-            log.warn("BREVO_API_KEY / SENDGRID_API_KEY no configurado; no se envía correo a {}", correo);
+                                       String voucher, String metodo, Double monto, String estadoPago) {
+        if (correo == null || correo.isBlank()) return;
+        if (apiKey.isBlank()) {
+            log.warn("BREVO_API_KEY no configurado; no se envía correo a {}", correo);
             return;
         }
         try {
-            enviar(correo, "Pago aprobado - Reserva " + codigoReserva + " · Hotel Támpur",
-                    contenidoHtml(nombre, codigoReserva, voucher, metodo, monto));
+            String titulo = "APROBADO".equalsIgnoreCase(estadoPago) ? "Pago aprobado" : "Comprobante recibido";
+            enviar(correo, titulo + " - Reserva " + codigoReserva + " · Hotel Támpur",
+                    contenidoHtml(nombre, codigoReserva, voucher, metodo, monto, titulo));
             log.info("Correo de pago enviado a {}", correo);
         } catch (Exception e) {
             log.warn("No se pudo enviar el correo de pago {}: {}", codigoReserva, e.getMessage());
@@ -73,19 +79,19 @@ public class PagosCorreoService {
     }
 
     private String contenidoHtml(String nombre, String codigoReserva, String voucher,
-                                 String metodo, Double monto) {
+                                 String metodo, Double monto, String titulo) {
         double total = monto != null ? monto : 0.0;
-        String huesped = nombre != null && !nombre.isBlank() ? nombre : "huésped";
+        String huesped = (nombre != null && !nombre.isBlank()) ? HtmlSanitizer.escape(nombre) : "huésped";
         return """
                 <html>
                   <body style="font-family:Arial,sans-serif;color:#24302b;margin:0;padding:0;background:#f6f2ea">
                     <div style="max-width:560px;margin:20px auto;border:1px solid #e3ded2;border-radius:12px;overflow:hidden;background:#fff">
-                      <div style="background:#c96f3b;color:#fff;padding:22px">
-                        <h1 style="margin:0;font-size:20px">Pago aprobado</h1>
+                      <div style="background:#059669;color:#fff;padding:22px">
+                        <h1 style="margin:0;font-size:20px">%s</h1>
                         <p style="margin:4px 0 0;opacity:.9;font-size:13px">Hotel Támpur · San Mateo, Huarochirí</p>
                       </div>
                       <div style="padding:24px">
-                        <h2 style="margin:0 0 14px;color:#1f3d34;font-size:17px">Gracias por tu pago</h2>
+                        <h2 style="margin:0 0 14px;color:#092c20;font-size:17px">Registro de pago</h2>
                         <p style="font-size:14px">Hola <b>%s</b>,</p>
                         <table style="width:100%%;border-collapse:collapse;font-size:14px">
                           <tr><td style="padding:8px;border-bottom:1px solid #eee;color:#6b756f">Código de reserva</td><td style="padding:8px;border-bottom:1px solid #eee"><b>%s</b></td></tr>
@@ -98,6 +104,13 @@ public class PagosCorreoService {
                     </div>
                   </body>
                 </html>
-                """.formatted(huesped, codigoReserva, voucher, metodo, total);
+                """.formatted(
+                HtmlSanitizer.escape(titulo),
+                huesped,
+                HtmlSanitizer.escape(codigoReserva),
+                HtmlSanitizer.escape(voucher),
+                HtmlSanitizer.escape(metodo),
+                total
+        );
     }
 }

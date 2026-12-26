@@ -1975,3 +1975,848 @@ body.tema-oscuro .flatpickr-day.nextMonthDay {
   .amenidades { border-radius: 28px; padding: 68px 0 !important; }
   .formulario, .modal .caja { padding: 26px 20px; }
 }
+
+
+/* =========================================================================
+   PRODUCCIÓN: DECOLECTA DNI/RUC + PASE DIGITAL QR + ESCÁNER CHECK-IN / OUT
+   ========================================================================= */
+
+/* Buscador DNI / RUC Decolecta */
+.doc-search-wrap {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.doc-search-wrap input {
+  flex: 1;
+  min-width: 0;
+}
+.btn-doc-buscar {
+  flex: none;
+  padding: 0 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(5, 150, 105, 0.35);
+  background: var(--cobre-soft);
+  color: var(--cobre);
+  font-weight: 700;
+  font-size: 0.82rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 78px;
+  transition: all 0.2s ease;
+}
+.btn-doc-buscar:hover:not(:disabled) {
+  background: var(--cobre);
+  color: #ffffff;
+}
+.btn-doc-buscar:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.doc-spinner {
+  width: 15px;
+  height: 15px;
+  border: 2px solid rgba(5, 150, 105, 0.28);
+  border-top-color: var(--cobre);
+  border-radius: 50%;
+  animation: spinDoc 0.7s linear infinite;
+}
+@keyframes spinDoc {
+  to { transform: rotate(360deg); }
+}
+
+.doc-status-badge {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 600;
+  margin-top: 5px;
+  min-height: 16px;
+}
+.doc-status-badge.ok { color: #059669; }
+body.tema-oscuro .doc-status-badge.ok { color: #34d399; }
+.doc-status-badge.loading { color: var(--text-muted); }
+.doc-status-badge.warn { color: #d97706; }
+.doc-status-badge.err { color: #e11d48; }
+
+.badge-verif {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+  margin-left: 4px;
+}
+body.tema-oscuro .badge-verif { color: #34d399; }
+
+/* Pase Digital QR (Cliente + Confirmación) */
+.pase-qr-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  padding: 12px;
+  border-radius: 16px;
+  margin: 10px auto 12px;
+  box-shadow: 0 8px 20px rgba(9, 44, 32, 0.12);
+}
+.pase-qr-wrap svg {
+  width: 180px;
+  height: 180px;
+  display: block;
+}
+.pase-hab-info {
+  font-size: 0.86rem;
+  color: var(--text-muted);
+  margin-top: 4px;
+  font-weight: 600;
+}
+.pase-acciones-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.btn-pase-sec {
+  padding: 11px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-main);
+  font-weight: 600;
+  font-size: 0.84rem;
+  transition: all 0.2s ease;
+}
+.btn-pase-sec:hover {
+  border-color: var(--cobre);
+  color: var(--cobre);
+}
+.pase-detalles-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  text-align: left;
+}
+.pase-detalles-grid > div {
+  background: var(--bg-surface);
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+.pase-detalles-grid span {
+  display: block;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+.pase-detalles-grid b {
+  font-size: 0.9rem;
+  color: var(--text-main);
+}
+
+/* Badges de Estadía QR */
+.badge-estadia {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.badge-estadia.pend { background: rgba(245, 158, 11, 0.14); color: #d97706; }
+.badge-estadia.in { background: rgba(16, 185, 129, 0.16); color: #059669; }
+.badge-estadia.out { background: rgba(59, 130, 246, 0.15); color: #2563eb; }
+body.tema-oscuro .badge-estadia.in { color: #34d399; }
+body.tema-oscuro .badge-estadia.out { color: #60a5fa; }
+.estadia-ts {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.btn-qr-ver {
+  background: rgba(9, 44, 32, 0.1);
+  color: var(--forest-deep);
+  border-color: rgba(9, 44, 32, 0.22);
+  margin-right: 4px;
+}
+body.tema-oscuro .btn-qr-ver {
+  background: rgba(110, 231, 183, 0.14);
+  color: #6ee7b7;
+  border-color: rgba(110, 231, 183, 0.25);
+}
+
+/* Workspace Escáner QR en Backoffice */
+.qr-workspace {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 20px;
+  align-items: start;
+}
+.qr-panel-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: var(--sombra-suave);
+}
+.qr-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.qr-panel-head h3 {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.qr-sub {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.qr-modo-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-main);
+  background: var(--bg-surface);
+  padding: 7px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.qr-reader-box {
+  width: 100%;
+  min-height: 60px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--bg-surface);
+  border: 1.5px dashed var(--border-subtle);
+  margin-bottom: 14px;
+}
+.qr-cam-actions {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+.qr-manual-box label {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 8px;
+}
+.qr-manual-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.qr-manual-row input,
+.qr-manual-row select,
+.qr-obs-input {
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-base);
+  color: var(--text-main);
+  font-size: 0.9rem;
+  outline: none;
+}
+.qr-manual-row input { flex: 1.4; min-width: 180px; }
+.qr-manual-row select { flex: 1; min-width: 160px; }
+.qr-obs-input { width: 100%; margin-top: 8px; }
+
+.qr-alert {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+.qr-alert.ok { background: rgba(16, 185, 129, 0.15); color: #047857; border: 1px solid rgba(16, 185, 129, 0.35); }
+.qr-alert.err { background: rgba(225, 29, 72, 0.12); color: #be123c; border: 1px solid rgba(225, 29, 72, 0.3); }
+.qr-alert.warn { background: rgba(245, 158, 11, 0.14); color: #b45309; border: 1px solid rgba(245, 158, 11, 0.35); }
+.qr-alert.info { background: var(--bg-surface); color: var(--text-muted); border: 1px solid var(--border-subtle); }
+body.tema-oscuro .qr-alert.ok { color: #6ee7b7; }
+body.tema-oscuro .qr-alert.err { color: #fda4af; }
+body.tema-oscuro .qr-alert.warn { color: #fcd34d; }
+
+.qr-preview-card {
+  margin-top: 14px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hover);
+}
+.qr-preview-card.blocked { border-color: rgba(225, 29, 72, 0.45); }
+.qr-preview-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.qr-encasa-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 440px;
+  overflow-y: auto;
+}
+.qr-encasa-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
+}
+.qr-hab-chip {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: var(--cobre-soft);
+  color: var(--cobre);
+}
+.qr-encasa-meta {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-top: 3px;
+}
+.chip-metodo {
+  font-size: 0.72rem;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.kpi .num small {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.kpi-qr-in { border-left: 4px solid #10b981; }
+.kpi-qr-out { border-left: 4px solid #3b82f6; }
+.kpi-qr-house { border-left: 4px solid #092c20; }
+
+.input-hab {
+  width: 62px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-base);
+  color: var(--text-main);
+  font-size: 0.82rem;
+  text-transform: uppercase;
+}
+
+@media (max-width: 980px) {
+  .qr-workspace {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* =========================================================================
+   PLANO ARQUITECTÓNICO DE 4 PISOS (20 HABITACIONES) + TOASTS MODERNOS
+   ========================================================================= */
+
+.seccion-pisos {
+  padding-top: 96px !important;
+  padding-bottom: 96px !important;
+}
+
+.arch-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.arch-floor-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.arch-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  font-weight: 700;
+  transition: all 0.25s ease;
+}
+.arch-tab small {
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+}
+.arch-tab:hover {
+  border-color: var(--cobre);
+  color: var(--text-main);
+}
+.arch-tab.activo {
+  background: var(--forest-deep);
+  color: #ffffff;
+  border-color: var(--forest-deep);
+  box-shadow: 0 10px 22px -8px rgba(9, 44, 32, 0.45);
+}
+body.tema-oscuro .arch-tab.activo {
+  background: var(--cobre-grad);
+  border-color: transparent;
+}
+.arch-tab.activo small {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ecfdf5;
+}
+
+.arch-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.arch-chip {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+.arch-chip.activo {
+  background: var(--cobre-soft);
+  color: var(--cobre);
+  border-color: rgba(5, 150, 105, 0.35);
+}
+.arch-status-filter {
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.arch-blueprints-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.arch-floor-blueprint {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 28px;
+  padding: 28px;
+  box-shadow: var(--sombra-suave);
+}
+
+.arch-floor-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 18px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.arch-floor-header h4 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+.arch-floor-header p {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.arch-floor-badges {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.arch-floor-tag {
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+.arch-floor-avail {
+  background: var(--cobre-soft);
+  color: var(--cobre);
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.arch-wing-label {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+
+.arch-wing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+}
+
+.arch-corridor {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 18px 0;
+  padding: 11px 18px;
+  border-radius: 14px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--bg-surface) 0px,
+    var(--bg-surface) 18px,
+    transparent 18px,
+    transparent 26px
+  );
+  border: 1px dashed var(--border-subtle);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+.corridor-node {
+  background: var(--bg-card);
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+.corridor-line {
+  text-align: center;
+  flex: 1;
+}
+
+/* Tarjeta Arquitectónica de Habitación */
+.arch-room {
+  background: var(--bg-base);
+  border: 1.5px solid var(--border-subtle);
+  border-radius: 20px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  position: relative;
+}
+.arch-room.estado-Libre { border-top: 4px solid #10b981; }
+.arch-room.estado-Ocupada { border-top: 4px solid #e11d48; }
+.arch-room.estado-Limpieza { border-top: 4px solid #f59e0b; }
+.arch-room.estado-Mantenimiento { border-top: 4px solid #64748b; }
+
+.arch-room-public.clickable {
+  cursor: pointer;
+}
+.arch-room-public.clickable:hover {
+  transform: translateY(-4px);
+  border-color: var(--border-hover);
+  box-shadow: var(--sombra-suave);
+  background: var(--bg-card);
+}
+.arch-room-public.disabled {
+  opacity: 0.65;
+}
+
+.arch-room-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.arch-room-num {
+  font-size: 1.4rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--text-main);
+  margin-right: 6px;
+}
+
+.arch-cat-pill {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.arch-cat-pill.cat-simple { background: rgba(20, 184, 166, 0.14); color: #0f766e; }
+.arch-cat-pill.cat-matrimonial { background: rgba(16, 185, 129, 0.16); color: #047857; }
+.arch-cat-pill.cat-queen { background: rgba(217, 119, 6, 0.16); color: #b45309; }
+.arch-cat-pill.cat-king { background: rgba(9, 44, 32, 0.14); color: #092c20; }
+
+body.tema-oscuro .arch-cat-pill.cat-simple { color: #5eead4; }
+body.tema-oscuro .arch-cat-pill.cat-matrimonial { color: #6ee7b7; }
+body.tema-oscuro .arch-cat-pill.cat-queen { color: #fcd34d; }
+body.tema-oscuro .arch-cat-pill.cat-king { background: rgba(110, 231, 183, 0.22); color: #a7f3d0; }
+
+.arch-room-vista {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+.arch-room-specs {
+  display: flex;
+  gap: 12px;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+.arch-room-desc {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+  flex: 1;
+}
+.arch-room-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+.arch-room-price b {
+  font-size: 1.08rem;
+  color: var(--cobre);
+}
+.arch-room-price small {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+.arch-btn-book {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: none;
+  background: var(--forest-deep);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  transition: all 0.2s ease;
+}
+body.tema-oscuro .arch-btn-book {
+  background: var(--cobre-grad);
+}
+.arch-btn-book:hover {
+  background: var(--cobre);
+  transform: translateY(-1px);
+}
+.arch-status-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.arch-status-pill.st-Ocupada { background: rgba(225, 29, 72, 0.14); color: #e11d48; }
+.arch-status-pill.st-Limpieza { background: rgba(245, 158, 11, 0.14); color: #d97706; }
+.arch-status-pill.st-Mantenimiento { background: rgba(100, 116, 139, 0.16); color: #64748b; }
+
+/* Elementos Admin en la Tarjeta de Habitación */
+.arch-limp {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+.arch-limp.ok { background: rgba(16, 185, 129, 0.14); color: #059669; }
+.arch-limp.pend { background: rgba(245, 158, 11, 0.18); color: #b45309; }
+
+.arch-guest-box {
+  background: rgba(225, 29, 72, 0.08);
+  border: 1px solid rgba(225, 29, 72, 0.18);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+.arch-guest-name {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+.arch-guest-meta {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+.arch-guest-empty {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+.arch-admin-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.arch-state-select {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.arch-empty {
+  padding: 36px;
+  text-align: center;
+  color: var(--text-muted);
+  background: var(--bg-card);
+  border-radius: 20px;
+  border: 1px dashed var(--border-subtle);
+}
+
+/* Toast Notifications (Reemplazo moderno de alert) */
+.toast-container {
+  position: fixed;
+  right: 22px;
+  top: 84px;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: min(380px, calc(100vw - 32px));
+}
+.toast-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 16px;
+  border-radius: 16px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 18px 40px -10px rgba(0, 0, 0, 0.22);
+  font-size: 0.86rem;
+  font-weight: 600;
+  opacity: 0;
+  transform: translateX(24px);
+  transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.toast-item.visible {
+  opacity: 1;
+  transform: none;
+}
+.toast-ico {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+.toast-ok .toast-ico { background: rgba(16, 185, 129, 0.16); color: #059669; }
+.toast-err .toast-ico { background: rgba(225, 29, 72, 0.16); color: #e11d48; }
+.toast-warn .toast-ico { background: rgba(245, 158, 11, 0.16); color: #d97706; }
+.toast-info .toast-ico { background: rgba(59, 130, 246, 0.16); color: #2563eb; }
+
+@media (max-width: 640px) {
+  .arch-floor-blueprint { padding: 18px; border-radius: 22px; }
+  .arch-corridor { flex-direction: column; gap: 6px; text-align: center; }
+}
+
+
+/* Dashboard Ejecutivo (ADR, RevPAR, Ocupación por Piso) */
+.exec-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+.exec-bar-row {
+  margin-bottom: 14px;
+}
+.exec-bar-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.84rem;
+  color: var(--text-main);
+  margin-bottom: 6px;
+}
+.exec-progress {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+.exec-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--cobre-grad);
+  transition: width 0.5s ease;
+}
+.exec-progress-fill.alt {
+  background: linear-gradient(90deg, #092c20 0%, #059669 100%);
+}
+.exec-met-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-top: 16px;
+}
+.exec-met-chip {
+  background: var(--bg-surface);
+  border-radius: 12px;
+  padding: 10px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.82rem;
+}
+.exec-met-chip span {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+@media (max-width: 980px) {
+  .exec-grid { grid-template-columns: 1fr; }
+}

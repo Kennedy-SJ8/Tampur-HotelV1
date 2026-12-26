@@ -1,0 +1,258 @@
+// SRP: Vistas del Dashboard Ejecutivo (ADR, RevPAR, Ocupación por Piso)
+// y Panel de Seguridad RBAC (Usuarios BCrypt + Bitácora de Auditoría).
+
+import { API_BACKOFFICE, fetchAdmin, getAdminProfile } from '../core/apiClient.js';
+import { escapeHtml, formatearFechaHora, showToast } from '../core/utils.js';
+
+export async function renderDashboardEjecutivo() {
+  document.getElementById('dashTitulo').textContent = 'Dashboard Ejecutivo · Analítica Hotelera';
+  const cont = document.getElementById('dashContenido');
+  cont.innerHTML = '<div class="tarjetas-kpi"><div class="kpi"><div class="num">...</div><div class="lbl">Cargando indicadores</div></div></div>';
+
+  try {
+    const res = await fetchAdmin(API_BACKOFFICE + '/api/admin/dashboard');
+    if (!res.ok) throw new Error('bad');
+    const d = await res.json();
+
+    const pisosHtml = (d.ocupacionPorPiso || []).map(p => `
+      <div class="exec-bar-row">
+        <div class="exec-bar-head">
+          <span><b>Piso ${Number(p.piso)}</b> · ${Number(p.ocupadas)}/${Number(p.total)} ocupadas (${Number(p.libres)} libres, ${Number(p.limpieza)} limp.)</span>
+          <b>${Number(p.ocupacionPct)}%</b>
+        </div>
+        <div class="exec-progress"><div class="exec-progress-fill" style="width:${Number(p.ocupacionPct)}%"></div></div>
+      </div>
+    `).join('');
+
+    const catEntries = Object.entries(d.ingresosPorCategoria || {});
+    const maxCat = Math.max(1, ...catEntries.map(([, v]) => Number(v || 0)));
+    const catHtml = catEntries.map(([cat, val]) => {
+      const pct = Math.round((Number(val || 0) / maxCat) * 100);
+      return `
+        <div class="exec-bar-row">
+          <div class="exec-bar-head"><span>${escapeHtml(cat)}</span><b>S/ ${Number(val || 0).toLocaleString('en-US')}</b></div>
+          <div class="exec-progress"><div class="exec-progress-fill alt" style="width:${pct}%"></div></div>
+        </div>`;
+    }).join('');
+
+    const metHtml = Object.entries(d.ingresosPorMetodo || {}).map(([m, val]) => `
+      <div class="exec-met-chip">
+        <span>${escapeHtml(m.toUpperCase())}</span>
+        <b>S/ ${Number(val || 0).toLocaleString('en-US')}</b>
+      </div>
+    `).join('');
+
+    cont.innerHTML = `
+      <div class="tarjetas-kpi">
+        <div class="kpi kpi-qr-in"><div class="num">${Number(d.ocupacionPct || 0)}%</div><div class="lbl">Ocupación Actual (${Number(d.habitacionesOcupadas || 0)}/${Number(d.totalHabitaciones || 20)})</div></div>
+        <div class="kpi kpi-qr-out"><div class="num">S/ ${Number(d.adr || 0).toLocaleString('en-US')}</div><div class="lbl">ADR (Tarifa Prom. Diaria)</div></div>
+        <div class="kpi kpi-qr-house"><div class="num">S/ ${Number(d.revpar || 0).toLocaleString('en-US')}</div><div class="lbl">RevPAR (Ingreso / Hab.)</div></div>
+        <div class="kpi"><div class="num">S/ ${Number(d.ingresosConfirmados || 0).toLocaleString('en-US')}</div><div class="lbl">Ingresos Confirmados</div></div>
+        <div class="kpi"><div class="num">${Number(d.alojadosAhora || 0)} <small>(${Number(d.personasAhora || 0)} pers.)</small></div><div class="lbl">En Hotel Hoy (QR)</div></div>
+        <div class="kpi"><div class="num">${Number(d.checkinsQrHoy || 0)} / ${Number(d.checkoutsQrHoy || 0)}</div><div class="lbl">Check-in / Out QR Hoy</div></div>
+      </div>
+
+      <div class="exec-grid">
+        <div class="qr-panel-card">
+          <div class="qr-panel-head">
+            <div>
+              <h3>Ocupación en Vivo por Piso</h3>
+              <p class="qr-sub">Distribución real de las 20 habitaciones (Pisos 1–4).</p>
+            </div>
+            <button type="button" class="btn-sm btn-confirmar" id="btnExportarCsvBackend">⬇ Exportar Reservas CSV</button>
+          </div>
+          ${pisosHtml}
+        </div>
+
+        <div class="qr-panel-card">
+          <div class="qr-panel-head">
+            <div>
+              <h3>Ingresos por Categoría &amp; Pago</h3>
+              <p class="qr-sub">Reservas confirmadas (${Number(d.reservasConfirmadas || 0)}) · Pendientes (${Number(d.reservasPendientes || 0)}).</p>
+            </div>
+          </div>
+          ${catHtml}
+          <div class="exec-met-grid">${metHtml}</div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('btnExportarCsvBackend')?.addEventListener('click', descargarReservasCsvSeguro);
+  } catch (e) {
+    if (e.message === '401') return;
+    cont.innerHTML = '<div class="qr-alert warn">No se pudo cargar el dashboard ejecutivo desde el backend.</div>';
+  }
+}
+
+async function descargarReservasCsvSeguro() {
+  try {
+    const res = await fetchAdmin(API_BACKOFFICE + '/api/admin/export/reservas.csv');
+    if (!res.ok) throw new Error('err');
+    const csv = await res.text();
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `HotelTampur-Reservas-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    showToast('Reporte CSV descargado con protección anti-inyección.', 'ok');
+  } catch (e) {
+    if (e.message !== '401') showToast('No se pudo exportar el CSV.', 'err');
+  }
+}
+
+export async function renderSeguridadAdmin() {
+  const perfil = getAdminProfile() || { usuario: 'admin', nombre: 'Administrador', rol: 'SUPERADMIN' };
+  const esSuper = perfil.rol === 'SUPERADMIN';
+  document.getElementById('dashTitulo').textContent = 'Seguridad · Spring Security 6, Usuarios RBAC y Auditoría';
+  const cont = document.getElementById('dashContenido');
+
+  cont.innerHTML = `
+    <div class="exec-grid">
+      <div class="qr-panel-card">
+        <div class="qr-panel-head">
+          <div>
+            <h3>Mi Sesión JWT</h3>
+            <p class="qr-sub">Usuario: <b>${escapeHtml(perfil.usuario)}</b> · Rol: <span class="badge-estadia in">${escapeHtml(perfil.rol)}</span></p>
+          </div>
+        </div>
+        <h4 style="font-size:.95rem;margin-bottom:10px;">Cambiar mi contraseña (BCrypt)</h4>
+        <div class="campo-form"><label>Contraseña actual</label><input type="password" id="secClaveActual" placeholder="••••••••"></div>
+        <div class="campo-form"><label>Nueva contraseña (mín. 8 caracteres)</label><input type="password" id="secClaveNueva" placeholder="Mínimo 8 caracteres"></div>
+        <button type="button" class="btn btn-primario" id="btnCambiarMiClave">Actualizar contraseña</button>
+      </div>
+
+      ${esSuper ? `
+      <div class="qr-panel-card">
+        <div class="qr-panel-head">
+          <div>
+            <h3>Crear Operador del Hotel (RBAC)</h3>
+            <p class="qr-sub">Cree cuentas individuales para recepción o limpieza.</p>
+          </div>
+        </div>
+        <div class="fila">
+          <div class="campo-form"><label>Usuario</label><input type="text" id="newUsrUser" placeholder="recepcion1"></div>
+          <div class="campo-form"><label>Rol</label>
+            <select id="newUsrRol">
+              <option value="RECEPCION">RECEPCION (Reservas + QR + Plano)</option>
+              <option value="HOUSEKEEPING">HOUSEKEEPING (Solo Limpieza)</option>
+              <option value="SUPERADMIN">SUPERADMIN (Control Total)</option>
+            </select>
+          </div>
+        </div>
+        <div class="fila">
+          <div class="campo-form"><label>Nombre completo</label><input type="text" id="newUsrNombre" placeholder="María Quispe"></div>
+          <div class="campo-form"><label>Contraseña inicial</label><input type="password" id="newUsrClave" placeholder="Mínimo 8 caracteres"></div>
+        </div>
+        <button type="button" class="btn btn-primario" id="btnCrearOperador">Crear operador</button>
+      </div>` : ''}
+    </div>
+
+    ${esSuper ? `
+    <div class="qr-panel-card" style="margin-top:20px;">
+      <div class="qr-panel-head"><div><h3>Operadores Registrados</h3><p class="qr-sub">Gestión de accesos activos con contraseñas BCrypt.</p></div></div>
+      <div id="secUsuariosTable">Cargando usuarios...</div>
+    </div>
+
+    <div class="qr-panel-card" style="margin-top:20px;">
+      <div class="qr-panel-head"><div><h3>Bitácora de Auditoría de Seguridad</h3><p class="qr-sub">Registro en Supabase de inicios de sesión, escaneos QR y cambios críticos.</p></div></div>
+      <div id="secAuditTable">Cargando auditoría...</div>
+    </div>` : ''}
+  `;
+
+  document.getElementById('btnCambiarMiClave')?.addEventListener('click', async () => {
+    const claveActual = document.getElementById('secClaveActual').value;
+    const claveNueva = document.getElementById('secClaveNueva').value;
+    try {
+      const res = await fetchAdmin(API_BACKOFFICE + '/api/admin/usuarios/mi-clave', {
+        method: 'PATCH',
+        body: JSON.stringify({ claveActual, claveNueva })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { showToast(data.error || 'No se pudo actualizar la clave.', 'err'); return; }
+      document.getElementById('secClaveActual').value = '';
+      document.getElementById('secClaveNueva').value = '';
+      showToast('Contraseña actualizada con BCrypt.', 'ok');
+    } catch (e) {}
+  });
+
+  if (esSuper) {
+    document.getElementById('btnCrearOperador')?.addEventListener('click', async () => {
+      const usuario = document.getElementById('newUsrUser').value.trim();
+      const nombre = document.getElementById('newUsrNombre').value.trim();
+      const clave = document.getElementById('newUsrClave').value;
+      const rol = document.getElementById('newUsrRol').value;
+      try {
+        const res = await fetchAdmin(API_BACKOFFICE + '/api/admin/usuarios', {
+          method: 'POST',
+          body: JSON.stringify({ usuario, nombre, clave, rol })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { showToast(data.error || 'No se pudo crear el usuario.', 'err'); return; }
+        showToast(`Operador ${usuario} (${rol}) creado.`, 'ok');
+        renderSeguridadAdmin();
+      } catch (e) {}
+    });
+
+    await cargarUsuariosYAuditoria();
+  }
+}
+
+async function cargarUsuariosYAuditoria() {
+  try {
+    const [resUsr, resAud] = await Promise.all([
+      fetchAdmin(API_BACKOFFICE + '/api/admin/usuarios'),
+      fetchAdmin(API_BACKOFFICE + '/api/admin/auditoria')
+    ]);
+
+    const usrWrap = document.getElementById('secUsuariosTable');
+    if (usrWrap && resUsr.ok) {
+      const usuarios = await resUsr.json();
+      usrWrap.innerHTML = `
+        <div class="tabla-wrap"><table class="tabla">
+          <thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Estado</th><th>Último Acceso</th><th>Acción</th></tr></thead>
+          <tbody>${usuarios.map(u => `
+            <tr>
+              <td><b>${escapeHtml(u.usuario)}</b></td>
+              <td>${escapeHtml(u.nombre)}</td>
+              <td><span class="badge-estadia ${u.rol === 'SUPERADMIN' ? 'in' : 'out'}">${escapeHtml(u.rol)}</span></td>
+              <td><span class="estado ${u.activo ? 'Confirmada' : 'Cancelada'}">${u.activo ? 'Activo' : 'Inactivo'}</span></td>
+              <td>${escapeHtml(formatearFechaHora(u.ultimoAcceso))}</td>
+              <td><button class="btn-sm ${u.activo ? 'btn-cancelar' : 'btn-confirmar'}" data-toggle-usr="${escapeHtml(u.id)}" data-next-activo="${!u.activo}">${u.activo ? 'Desactivar' : 'Activar'}</button></td>
+            </tr>`).join('')}
+          </tbody>
+        </table></div>`;
+
+      usrWrap.querySelectorAll('[data-toggle-usr]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const res = await fetchAdmin(API_BACKOFFICE + '/api/admin/usuarios/' + encodeURIComponent(btn.dataset.toggleUsr) + '/estado', {
+            method: 'PATCH',
+            body: JSON.stringify({ activo: btn.dataset.nextActivo === 'true' })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) showToast(data.error || 'Error cambiando estado.', 'err');
+          else { showToast('Estado de cuenta actualizado.', 'ok'); cargarUsuariosYAuditoria(); }
+        });
+      });
+    }
+
+    const audWrap = document.getElementById('secAuditTable');
+    if (audWrap && resAud.ok) {
+      const logs = await resAud.json();
+      audWrap.innerHTML = `
+        <div class="tabla-wrap"><table class="tabla">
+          <thead><tr><th>Fecha / Hora (Perú)</th><th>Usuario</th><th>Rol</th><th>Acción</th><th>Recurso</th><th>Detalle</th><th>IP</th></tr></thead>
+          <tbody>${logs.map(l => `
+            <tr>
+              <td>${escapeHtml(formatearFechaHora(l.creadoEn))}</td>
+              <td><b>${escapeHtml(l.usuario)}</b></td>
+              <td>${escapeHtml(l.rol || '')}</td>
+              <td><span class="chip-metodo">${escapeHtml(l.accion)}</span></td>
+              <td>${escapeHtml(l.recurso || '—')}</td>
+              <td>${escapeHtml(l.detalle || '—')}</td>
+              <td><small>${escapeHtml(l.ip || '—')}</small></td>
+            </tr>`).join('')}
+          </tbody>
+        </table></div>`;
+    }
+  } catch (e) {}
+}

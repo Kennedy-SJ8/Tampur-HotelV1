@@ -1,12 +1,15 @@
 package com.hoteltampur.reservas.model;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 public record Reserva(
         String codigo,
         String tipoHabitacion,
         String nombre,
         String dni,
+        String tipoDocumento,
+        boolean documentoVerificado,
         String correo,
         String telefono,
         LocalDate fechaEntrada,
@@ -18,6 +21,12 @@ public record Reserva(
         String metodoPago,
         int huespedes,
         boolean checkinHoy,
-        boolean checkoutHoy
+        boolean checkoutHoy,
+        String qrToken,
+        String estadoEstadia,
+        LocalDateTime checkinRealEn,
+        LocalDateTime checkoutRealEn,
+        String checkinPor,
+        String checkoutPor
 ) {
 }

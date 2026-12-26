@@ -10,6 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <link rel="stylesheet" href="css/styles.css">
@@ -31,9 +32,11 @@
       <a href="#inicio" data-i18n="nav_inicio">Inicio</a>
       <a href="#experiencia" data-i18n="nav_experiencia">El Refugio</a>
       <a href="#habitaciones" data-i18n="nav_habitaciones">Habitaciones</a>
+      <a href="#pisos">Pisos</a>
       <a href="#amenidades" data-i18n="nav_amenidades">Amenidades</a>
       <a href="#ubicacion" data-i18n="nav_ubicacion">Ubicación</a>
       <a href="#contacto" data-i18n="nav_contacto">Contacto</a>
+      <a href="#" onclick="abrirConsultaPase();return false" data-i18n="nav_mi_pase">Mi Pase QR</a>
       <div class="nav-acciones">
         <button class="btn-tema" id="btnTema" onclick="toggleTema()" title="Alternar tema" aria-label="Alternar tema">🌙</button>
         <button class="btn-idioma" id="btnIdioma" onclick="toggleIdioma()" title="Cambiar idioma">EN</button>
@@ -415,6 +418,18 @@
   </div>
 </section>
 
+<!-- ======================= SECCIÓN 02B: EXPLORADOR ARQUITECTÓNICO DE 4 PISOS ======================= -->
+<section class="bloque seccion-pisos" id="pisos">
+  <div class="contenedor">
+    <div class="cabecera-seccion revelar">
+      <span class="kicker">Plano en Vivo · 4 Niveles</span>
+      <h2>Explora nuestros <em>4 pisos</em> y elige tu habitación</h2>
+      <p>Recorre las 20 habitaciones distribuidas entre el Ala Norte y el Ala Sur (Simple, Matrimonial, Queen y King) y reserva exactamente la que prefieras.</p>
+    </div>
+    <div id="publicFloorPlanRoot" class="revelar"></div>
+  </div>
+</section>
+
 <!-- ======================= SECCIÓN 03: AMENIDADES (FOREST BENTO SHOWCASE) ======================= -->
 <div class="amenidades-outer-wrap" id="amenidades">
   <section class="bloque amenidades">
@@ -597,8 +612,22 @@
       <div class="campo-form"><label data-i18n="reserva_salida">Salida</label><input type="date" id="rSalida" placeholder="Agregar fecha"><span class="campo-error" id="errSalida"></span></div>
     </div>
     <div class="fila">
-      <div class="campo-form"><label data-i18n="reserva_nombre">Nombre completo</label><input type="text" id="rNombre" placeholder="Juan Pérez" maxlength="100"><span class="campo-error" id="errNombre"></span></div>
-      <div class="campo-form"><label data-i18n="reserva_dni">DNI / Pasaporte</label><input type="text" id="rDni" placeholder="12345678" maxlength="12"><span class="campo-error" id="errDni"></span></div>
+      <div class="campo-form">
+        <label data-i18n="reserva_dni">DNI / RUC / Pasaporte</label>
+        <div class="doc-search-wrap">
+          <input type="text" id="rDni" placeholder="8 dígitos DNI o 11 RUC" maxlength="12" autocomplete="off">
+          <button type="button" class="btn-doc-buscar" id="btnBuscarDoc" onclick="consultarDecolectaReserva()" title="Verificar con Decolecta (RENIEC / SUNAT)">
+            <span class="doc-btn-txt" data-i18n="reserva_buscar_doc">Buscar</span>
+          </button>
+        </div>
+        <span class="doc-status-badge" id="rDocStatus"></span>
+        <span class="campo-error" id="errDni"></span>
+      </div>
+      <div class="campo-form">
+        <label data-i18n="reserva_nombre">Nombre completo / Razón social</label>
+        <input type="text" id="rNombre" placeholder="Se autocompleta con DNI/RUC" maxlength="120">
+        <span class="campo-error" id="errNombre"></span>
+      </div>
     </div>
     <div class="fila">
       <div class="campo-form"><label data-i18n="reserva_email">Correo electrónico</label><input type="email" id="rCorreo" placeholder="correo@ejemplo.com" maxlength="100"><span class="campo-error" id="errCorreo"></span></div>
@@ -606,7 +635,7 @@
     </div>
     <div class="fila">
       <div class="campo-form">
-        <label data-i18n="reserva MetodoPago">Método de pago</label>
+        <label data-i18n="reserva_metodo_pago">Método de pago</label>
         <select id="rMetodo">
           <option value="yape">Yape</option>
           <option value="plin">Plin</option>
@@ -661,8 +690,10 @@
       <p id="exitoSub" class="exito-sub">Hemos recibido tu solicitud.</p>
       
       <div class="exito-codigo-box">
-        <p class="exito-codigo-lbl">Código de Reserva</p>
+        <p class="exito-codigo-lbl">Pase Digital QR · Check-in y Check-out</p>
+        <div id="exitoQrWrap" class="pase-qr-wrap"></div>
         <div id="exitoCodigo" class="exito-codigo-val">---</div>
+        <p id="exitoHab" class="pase-hab-info"></p>
       </div>
 
       <div class="exito-horarios-box">
@@ -676,9 +707,54 @@
         </div>
       </div>
 
-      <p id="exitoVoucher" style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 24px; display:none;"></p>
+      <p id="exitoVoucher" style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 16px; display:none;"></p>
+
+      <div class="pase-acciones-grid">
+        <button type="button" class="btn-pase-sec" onclick="descargarPaseActualPng()">⬇ Descargar QR (PNG)</button>
+        <button type="button" class="btn-pase-sec" onclick="copiarEnlacePaseActual()">🔗 Copiar enlace</button>
+      </div>
       
-      <button class="btn btn-primario" style="width: 100%; height: 54px; justify-content: center;" onclick="cerrarModal()">Entendido</button>
+      <button class="btn btn-primario" style="width: 100%; height: 50px; justify-content: center; margin-top: 12px;" onclick="cerrarModal()">Entendido</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= MODAL PASE DIGITAL QR (CONSULTA / VISOR) ======================= -->
+<div class="modal" id="modalPaseQr" onclick="if(event.target===this)cerrarModalPase()">
+  <div class="caja">
+    <button class="cerrar" onclick="cerrarModalPase()">&times;</button>
+    <div id="paseConsultaForm">
+      <span class="modal-kicker">Check-in &amp; Check-out Express</span>
+      <h3>Mi Pase Digital QR</h3>
+      <p class="sub">Recupere su código QR personal para presentar en recepción.</p>
+      <div class="campo-form">
+        <label>Código de reserva</label>
+        <input type="text" id="pCodigo" placeholder="Ej: TMP-A1B2C3" maxlength="20" style="text-transform:uppercase">
+      </div>
+      <div class="campo-form">
+        <label>DNI / RUC / Pasaporte registrado</label>
+        <input type="text" id="pDni" placeholder="Ej: 46027897" maxlength="15">
+      </div>
+      <div class="admin-error" id="pError"></div>
+      <button type="button" class="btn btn-primario btn-full" id="btnConsultarPase" onclick="consultarMiPaseQr()">Ver mi Pase QR</button>
+    </div>
+    <div id="paseResultadoView" style="display:none; text-align:center;">
+      <span class="modal-kicker">Pase Personal Verificado</span>
+      <h3 id="pvNombre">Huésped</h3>
+      <p class="sub" id="pvSub" style="margin-bottom:14px;"></p>
+      <div class="exito-codigo-box" style="margin-bottom:16px;">
+        <p class="exito-codigo-lbl">Presentar en Recepción (Check-in / Check-out)</p>
+        <div id="pvQrWrap" class="pase-qr-wrap"></div>
+        <div id="pvCodigo" class="exito-codigo-val">---</div>
+        <div id="pvEstadoEstadia" style="margin-top:8px;"></div>
+      </div>
+      <div id="pvDetalles" class="pase-detalles-grid"></div>
+      <div class="pase-acciones-grid" style="margin-top:16px;">
+        <button type="button" class="btn-pase-sec" onclick="descargarPaseVisorPng()">⬇ Descargar QR (PNG)</button>
+        <button type="button" class="btn-pase-sec" onclick="copiarEnlacePaseVisor()">🔗 Copiar enlace</button>
+      </div>
+      <button type="button" class="btn-pase-sec" id="btnPaseWhatsapp" style="width:100%;margin-top:8px;display:none;" onclick="enviarPaseWhatsapp()">📱 Enviar pase por WhatsApp</button>
+      <button type="button" class="btn btn-primario" style="width:100%;margin-top:12px;height:48px;" onclick="cerrarModalPase()">Cerrar</button>
     </div>
   </div>
 </div>
@@ -716,14 +792,17 @@
     <aside>
       <div class="titulo">
         <img class="marca" src="assets/img/logo-sin-fondo.png" alt="Hotel Támpur" height="38">
-        <span><b>Hotel Támpur</b><small>Backoffice</small></span>
+        <span><b>Hotel Támpur</b><small id="adminRoleBadge">Backoffice</small></span>
       </div>
-      <button data-tab="reservas" class="activo" onclick="cambiarTab('reservas')"><svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 14l2 2 4-4"/></svg><span data-i18n="admin_nav_reservas">Monitorear reservas</span></button>
+      <button data-tab="dashboard" class="activo" onclick="cambiarTab('dashboard')"><svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Dashboard</span></button>
+      <button data-tab="qr" onclick="cambiarTab('qr')"><svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM19 14h2v2h-2zM14 19h2v2h-2zM18 18h3v3h-3z"/></svg><span data-i18n="admin_nav_qr">Check-in / Out QR</span></button>
+      <button data-tab="reservas" onclick="cambiarTab('reservas')"><svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 14l2 2 4-4"/></svg><span data-i18n="admin_nav_reservas">Monitorear reservas</span></button>
       <button data-tab="calendario" onclick="cambiarTab('calendario')"><svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><rect x="7" y="14" width="3" height="3" rx=".5"/><rect x="14" y="14" width="3" height="3" rx=".5"/></svg><span data-i18n="admin_nav_calendario">Calendario</span></button>
       <button data-tab="habitaciones" onclick="cambiarTab('habitaciones')"><svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V7a2 2 0 012-2h14a2 2 0 012 2v14"/><path d="M3 11h18"/><path d="M9 21V11"/><circle cx="7" cy="16" r="1" fill="currentColor"/><rect x="13" y="14" width="5" height="3" rx=".5"/></svg><span data-i18n="admin_nav_plano">Plano de habitaciones</span></button>
       <button data-tab="limpieza" onclick="cambiarTab('limpieza')"><svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l1.5 4.5L18 8l-4.5 1.5L12 14l-1.5-4.5L6 8l4.5-1.5z"/><path d="M18 14l1 3 3 1-3 1-1 3-1-3-3-1 3-1z" opacity=".6"/></svg><span data-i18n="admin_nav_limpieza">Limpieza del día</span></button>
       <button data-tab="caja" onclick="cambiarTab('caja')"><svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="13" rx="2"/><path d="M16 7V5a4 4 0 00-8 0v2"/><circle cx="12" cy="14" r="2"/><path d="M12 16v1"/></svg><span data-i18n="admin_nav_caja">Caja e ingresos</span></button>
       <button data-tab="tarifas" onclick="cambiarTab('tarifas')"><svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="7"/><path d="M14.5 14.5L20 20"/><path d="M9 6v6M7 9h4"/></svg><span data-i18n="admin_nav_tarifas">Gestión de tarifas</span></button>
+      <button data-tab="seguridad" onclick="cambiarTab('seguridad')"><svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg><span>Seguridad &amp; Usuarios</span></button>
       <button class="salir" onclick="salirAdmin()">↩ Cerrar sesión</button>
     </aside>
     <main>
@@ -735,7 +814,7 @@
 
 <script src="js/config.js"></script>
 <script src="js/i18n.js"></script>
-<script src="js/app.js"></script>
+<script type="module" src="js/main.js"></script>
 
 <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
 <script>
