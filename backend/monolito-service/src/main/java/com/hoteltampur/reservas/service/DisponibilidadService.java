@@ -85,7 +85,13 @@ public class DisponibilidadService {
         LocalDate fecha = entrada;
         while (fecha.isBefore(salida)) {
             String id = idHabitacion + "_" + fecha;
-            if (!disponibilidadRepo.existsById(id)) {
+            DisponibilidadEntity existente = disponibilidadRepo.findById(id).orElse(null);
+            if (existente != null) {
+                if (codigoReserva == null || !codigoReserva.equalsIgnoreCase(existente.getCodigoReserva())) {
+                    throw new IllegalStateException("La habitación " + idHabitacion
+                            + " acaba de ser ocupada el " + fecha + " por otra reserva.");
+                }
+            } else {
                 bloques.add(new DisponibilidadEntity(id, idHabitacion, fecha, "reservada", codigoReserva));
             }
             fecha = fecha.plusDays(1);

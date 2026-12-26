@@ -11,6 +11,7 @@ import com.hoteltampur.reservas.repository.ReservaRepository;
 import com.hoteltampur.shared.port.NotificacionReservaPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -20,6 +21,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * SRP + DIP: Orquesta el ciclo de vida de reservas delegando validación,
@@ -43,6 +45,11 @@ public class ReservaService {
     private final ReservaValidator validator;
     private final NotificacionReservaPort notificacionPort;
     private final Clock clock;
+    private final ConcurrentHashMap<String, Object> reservaLocks = new ConcurrentHashMap<>();
+
+    private Object lockFor(String codigo) {
+        return reservaLocks.computeIfAbsent(codigo == null ? "" : codigo.trim().toUpperCase(), k -> new Object());
+    }
 
     public ReservaService(HabitacionRepository habitacionRepo,
                           ReservaRepository reservaRepo,
@@ -82,20 +89,24 @@ public class ReservaService {
             return ResponseEntity.badRequest().body(Map.of("errores", errores));
         }
 
-        List<ReservaEntity> duplicadas = reservaRepo.buscarDuplicada(
-                r.dni().trim(), r.tipoHabitacion(), r.fechaEntrada(), r.fechaSalida());
+        List<ReservaEntity> duplicadas = reservaRepo.buscarSolapamientoPorHuesped(
+                r.dni().trim(), r.fechaEntrada(), r.fechaSalida());
         if (!duplicadas.isEmpty()) {
+            ReservaEntity ex = duplicadas.get(0);
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
-                    "error", "Ya existe una reserva activa con estos datos.",
-                    "reservaExistente", duplicadas.get(0).toRecord()
+                    "error", "Ya tienes una reserva activa (" + ex.getCodigo() + ") para fechas que se cruzan ("
+                            + ex.getFechaEntrada() + " al " + ex.getFechaSalida() + "). No se permiten reservas duplicadas.",
+                    "reservaExistente", ex.toRecord()
             ));
         }
 
         String numAsignado = disponibilidadService.asignarHabitacionLibre(
                 r.tipoHabitacion(), r.fechaEntrada(), r.fechaSalida(), r.numeroHabitacionPreferida());
         if (numAsignado == null) {
-            return ResponseEntity.badRequest().body(Map.of("errores", List.of(
-                    "No hay habitaciones disponibles de tipo " + r.tipoHabitacion() + " para las fechas seleccionadas.")));
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                    "error", "No hay habitaciones disponibles de tipo " + r.tipoHabitacion() + " para las fechas seleccionadas.",
+                    "errores", List.of("No hay habitaciones disponibles de tipo " + r.tipoHabitacion() + " para las fechas seleccionadas.")
+            ));
         }
 
         double precioNoche = obtenerPrecioNoche(r.tipoHabitacion());
@@ -125,8 +136,15 @@ public class ReservaService {
             entity.setIdempotencyKey(r.idempotencyKey().trim());
         }
 
-        ReservaEntity guardada = reservaRepo.save(entity);
-        disponibilidadService.bloquearFechas(guardada.getFechaEntrada(), guardada.getFechaSalida(), numAsignado, codigo);
+        ReservaEntity guardada;
+        try {
+            guardada = reservaRepo.saveAndFlush(entity);
+            disponibilidadService.bloquearFechas(guardada.getFechaEntrada(), guardada.getFechaSalida(), numAsignado, codigo);
+        } catch (DataIntegrityViolationException | IllegalStateException ex) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                    "error", "Esta habitación acaba de ser reservada simultáneamente por otro huésped. Intente elegir otra habitación."
+            ));
+        }
 
         Reserva record = guardada.toRecord();
         notificacionPort.enviarConfirmacionReserva(record);
@@ -151,9 +169,27 @@ public class ReservaService {
         if (!List.of("Pendiente", "Confirmada", "Cancelada").contains(nuevoEstado)) {
             return ResponseEntity.badRequest().body(Map.of("error", "Estado no válido."));
         }
-        return reservaRepo.findByCodigoIgnoreCase(codigo).map(actual -> {
-            actual.setEstado(nuevoEstado);
+        synchronized (lockFor(codigo)) {
+            Optional<ReservaEntity> opt = reservaRepo.findByCodigoIgnoreCase(codigo);
+            if (opt.isEmpty()) return ResponseEntity.notFound().build();
+            ReservaEntity actual = opt.get();
+
+            String estQr = actual.getEstadoEstadia() == null ? "PENDIENTE" : actual.getEstadoEstadia().toUpperCase();
+            if ("CHECKED_IN".equals(estQr) || "CHECKED_OUT".equals(estQr)) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                        "error", "La reserva " + actual.getCodigo() + " ya fue escaneada por QR (" + estQr
+                                + "). No se puede volver a confirmar ni modificar su estado."
+                ));
+            }
+            if (nuevoEstado.equalsIgnoreCase(actual.getEstado())) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                        "error", "La reserva " + actual.getCodigo() + " ya se encuentra " + nuevoEstado
+                                + ". No se permiten operaciones duplicadas."
+                ));
+            }
+
             if ("Cancelada".equals(nuevoEstado)) {
+                actual.setEstado("Cancelada");
                 actual.setEstadoEstadia("CANCELADA");
                 disponibilidadService.liberarFechasDeReserva(actual.getCodigo());
                 pagoRepo.findTopByCodigoReservaIgnoreCaseOrderByCreadoEnDesc(actual.getCodigo()).ifPresent(p -> {
@@ -165,16 +201,23 @@ public class ReservaService {
                     }
                 });
             } else {
-                if ("CANCELADA".equalsIgnoreCase(actual.getEstadoEstadia())
-                        || "RECHAZADA".equalsIgnoreCase(actual.getEstadoEstadia())) {
+                String numHab = actual.getNumeroHabitacion();
+                disponibilidadService.liberarFechasDeReserva(actual.getCodigo());
+                if (numHab == null || numHab.isBlank()
+                        || !disponibilidadService.estaDisponible(numHab, actual.getFechaEntrada(), actual.getFechaSalida())) {
+                    String libre = disponibilidadService.asignarHabitacionLibre(
+                            actual.getTipoHabitacion(), actual.getFechaEntrada(), actual.getFechaSalida(), null);
+                    if (libre == null) {
+                        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                                "error", "No hay habitaciones disponibles para reactivar la reserva " + actual.getCodigo() + " en esas fechas."
+                        ));
+                    }
+                    actual.setNumeroHabitacion(libre);
+                }
+                actual.setEstado(nuevoEstado);
+                if ("CANCELADA".equals(estQr) || "RECHAZADA".equals(estQr)) {
                     actual.setEstadoEstadia("PENDIENTE");
                 }
-                if (actual.getNumeroHabitacion() == null || actual.getNumeroHabitacion().isBlank()) {
-                    String num = disponibilidadService.asignarHabitacionLibre(
-                            actual.getTipoHabitacion(), actual.getFechaEntrada(), actual.getFechaSalida(), null);
-                    if (num != null) actual.setNumeroHabitacion(num);
-                }
-                disponibilidadService.liberarFechasDeReserva(actual.getCodigo());
                 disponibilidadService.bloquearFechas(actual.getFechaEntrada(), actual.getFechaSalida(),
                         actual.getNumeroHabitacion(), actual.getCodigo());
                 if ("Confirmada".equals(nuevoEstado) && "efectivo".equalsIgnoreCase(actual.getMetodoPago())) {
@@ -190,25 +233,38 @@ public class ReservaService {
             }
             reservaRepo.save(actual);
             return ResponseEntity.ok(Map.of("ok", true, "reserva", actual.toRecord()));
-        }).orElse(ResponseEntity.notFound().build());
+        }
     }
 
     @Transactional
     public ResponseEntity<?> asignarHabitacion(String codigo, String numeroHabitacion) {
-        ReservaEntity actual = reservaRepo.findByCodigoIgnoreCase(codigo).orElse(null);
-        if (actual == null) return ResponseEntity.notFound().build();
-        if (numeroHabitacion == null || numeroHabitacion.isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Indique el número de habitación (ej. 101, 204, 403)."));
-        }
-        String nuevoNum = numeroHabitacion.trim().toUpperCase();
-        actual.setNumeroHabitacion(nuevoNum);
-        reservaRepo.save(actual);
-
-        disponibilidadService.liberarFechasDeReserva(actual.getCodigo());
-        if (!"Cancelada".equals(actual.getEstado())) {
+        synchronized (lockFor(codigo)) {
+            ReservaEntity actual = reservaRepo.findByCodigoIgnoreCase(codigo).orElse(null);
+            if (actual == null) return ResponseEntity.notFound().build();
+            if ("Cancelada".equalsIgnoreCase(actual.getEstado()) || "CHECKED_OUT".equalsIgnoreCase(actual.getEstadoEstadia())) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                        "error", "No se puede reasignar habitación en una reserva cancelada o finalizada."
+                ));
+            }
+            if (numeroHabitacion == null || numeroHabitacion.isBlank()) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Indique el número de habitación (ej. 101, 204, 403)."));
+            }
+            String nuevoNum = numeroHabitacion.trim().toUpperCase();
+            disponibilidadService.liberarFechasDeReserva(actual.getCodigo());
+            if (!disponibilidadService.estaDisponible(nuevoNum, actual.getFechaEntrada(), actual.getFechaSalida())) {
+                if (actual.getNumeroHabitacion() != null && !actual.getNumeroHabitacion().isBlank()) {
+                    disponibilidadService.bloquearFechas(actual.getFechaEntrada(), actual.getFechaSalida(),
+                            actual.getNumeroHabitacion(), actual.getCodigo());
+                }
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                        "error", "La habitación " + nuevoNum + " ya está ocupada o reservada en esas fechas."
+                ));
+            }
+            actual.setNumeroHabitacion(nuevoNum);
+            reservaRepo.save(actual);
             disponibilidadService.bloquearFechas(actual.getFechaEntrada(), actual.getFechaSalida(), nuevoNum, actual.getCodigo());
+            return ResponseEntity.ok(actual.toRecord());
         }
-        return ResponseEntity.ok(actual.toRecord());
     }
 
     @Transactional

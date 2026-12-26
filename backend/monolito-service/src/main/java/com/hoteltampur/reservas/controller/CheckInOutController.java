@@ -24,6 +24,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 @RestController
 @RequestMapping("/api/checkin-out")
@@ -41,6 +42,11 @@ public class CheckInOutController {
     private final QrTokenParser qrTokenParser;
     private final AuditLogService auditLogService;
     private final Clock clock;
+    private final ConcurrentHashMap<String, Object> qrLocks = new ConcurrentHashMap<>();
+
+    private Object lockForQr(String codigo) {
+        return qrLocks.computeIfAbsent(codigo == null ? "" : codigo.trim().toUpperCase(), k -> new Object());
+    }
 
     public CheckInOutController(ReservaRepository reservaRepo,
                                 HabitacionRepository habitacionRepo,
@@ -174,17 +180,18 @@ public class CheckInOutController {
             return ResponseEntity.badRequest().body(Map.of("error", "Código QR o reserva es obligatorio."));
         }
 
-        Optional<ReservaEntity> opt = qrTokenParser.resolver(req.codigoQr());
-        if (opt.isEmpty()) {
+        Optional<ReservaEntity> optInit = qrTokenParser.resolver(req.codigoQr());
+        if (optInit.isEmpty()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(Map.of("error", "Código QR no encontrado en el sistema."));
         }
 
-        ReservaEntity r = opt.get();
-        if ("Cancelada".equalsIgnoreCase(r.getEstado())) {
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(Map.of("error", "Acceso denegado: la reserva " + r.getCodigo() + " está CANCELADA."));
-        }
+        synchronized (lockForQr(optInit.get().getCodigo())) {
+            ReservaEntity r = reservaRepo.findByCodigoIgnoreCase(optInit.get().getCodigo()).orElse(optInit.get());
+            if ("Cancelada".equalsIgnoreCase(r.getEstado())) {
+                return ResponseEntity.status(HttpStatus.CONFLICT)
+                        .body(Map.of("error", "Acceso denegado: la reserva " + r.getCodigo() + " está CANCELADA."));
+            }
 
         String estadoActual = r.getEstadoEstadia();
         String accionReq = (req.accion() == null || req.accion().isBlank())
@@ -329,7 +336,8 @@ public class CheckInOutController {
             ));
         }
 
-        return ResponseEntity.badRequest().body(Map.of("error", "Acción no soportada: " + accionEjecutar));
+            return ResponseEntity.badRequest().body(Map.of("error", "Acción no soportada: " + accionEjecutar));
+        }
     }
 
     @GetMapping("/resumen")

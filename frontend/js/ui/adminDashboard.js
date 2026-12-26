@@ -13,6 +13,7 @@ let reservasCacheAdmin = [];
 let adminFloorController = null;
 let calAnio, calMes, calCache = null, calCacheKey = '', calOpen = null, calPisoFiltro = 0;
 let vlbZoom = 1, vlbRot = 0;
+const operacionesEnCurso = new Set();
 const MESES_CAL = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const DIAS_CAL = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
@@ -336,6 +337,9 @@ async function renderReservas() {
       const verifBadge = r.documentoVerificado ? `<span class="badge-verif" title="Identidad verificada (RENIEC / SUNAT)">${svgIcon('check')} ${escapeHtml(r.tipoDocumento || 'DNI')}</span>` : '';
       const rowCls = `row-${(r.estado || 'pendiente').toLowerCase()}`;
       const nochesNum = Number(r.noches || 0);
+      const estQrUp = String(r.estadoEstadia || 'PENDIENTE').toUpperCase();
+      const yaEscaneadaQr = estQrUp === 'CHECKED_IN' || estQrUp === 'CHECKED_OUT';
+      const puedeReasignarHab = puedeOperar && r.estado !== 'Cancelada' && estQrUp !== 'CHECKED_OUT';
 
       return `
       <tr class="${escapeHtml(rowCls)}" data-estado="${escapeHtml(r.estado || '')}" data-pago="${escapeHtml(pagoNorm)}">
@@ -352,7 +356,7 @@ async function renderReservas() {
           </div>
         </td>
         <td data-label="Habitación" style="white-space:nowrap">
-          ${puedeOperar
+          ${puedeReasignarHab
             ? `<div class="res-hab-inline"><input id="hab_${codSafe}" value="${escapeHtml(r.numeroHabitacion || '')}" placeholder="Ej: 204" class="input-hab"><button class="btn-sm btn-confirmar" data-asignar-hab="${codSafe}">OK</button></div>`
             : `<b>${escapeHtml(r.numeroHabitacion || 'Sin asignar')}</b>`}
         </td>
@@ -380,11 +384,11 @@ async function renderReservas() {
           <div class="res-actions-grid">
             ${esBilletera ? `<button class="btn-sm btn-voucher-ver btn-ico-inline" data-ver-voucher="${codSafe}" title="Ver y ampliar comprobante Yape/Plin">${svgIcon('receipt')} Ver Voucher</button>` : ''}
             <button class="btn-sm btn-qr-ver btn-ico-inline" data-ver-qr="${codSafe}">${svgIcon('qr')} QR</button>
-            ${puedeOperar && r.estado !== 'Confirmada' ? `<button class="btn-sm btn-confirmar btn-ico-inline" data-estado-cod="${codSafe}" data-estado-val="Confirmada" data-pago-tipo="${escapeHtml(pagoNorm)}" data-monto="${Number(r.total || 0)}">${svgIcon('check')} ${pagoNorm === 'efectivo' ? 'Cobrar Efectivo' : escapeHtml(tSafe('mon_confirmar'))}</button>` : ''}
-            ${puedeOperar && r.estado !== 'Cancelada' ? (esBilletera
+            ${!yaEscaneadaQr && puedeOperar && r.estado !== 'Confirmada' ? `<button class="btn-sm btn-confirmar btn-ico-inline" data-estado-cod="${codSafe}" data-estado-val="Confirmada" data-pago-tipo="${escapeHtml(pagoNorm)}" data-monto="${Number(r.total || 0)}">${svgIcon('check')} ${pagoNorm === 'efectivo' ? 'Cobrar Efectivo' : escapeHtml(tSafe('mon_confirmar'))}</button>` : ''}
+            ${!yaEscaneadaQr && puedeOperar && r.estado !== 'Cancelada' ? (esBilletera
               ? `<button class="btn-sm btn-cancelar btn-ico-inline" data-cancel-con-voucher="${codSafe}" title="Debe revisar el voucher antes de cancelar este pago">${svgIcon('x')} Revisar y Cancelar</button>`
               : `<button class="btn-sm btn-cancelar btn-ico-inline" data-estado-cod="${codSafe}" data-estado-val="Cancelada">${svgIcon('x')} ${escapeHtml(tSafe('mon_cancelar'))}</button>`) : ''}
-            ${puedeEliminar ? `<button class="btn-sm btn-eliminar btn-ico-inline" data-del-cod="${codSafe}">${svgIcon('trash')} ${escapeHtml(tSafe('mon_eliminar'))}</button>` : ''}
+            ${!yaEscaneadaQr && puedeEliminar ? `<button class="btn-sm btn-eliminar btn-ico-inline" data-del-cod="${codSafe}">${svgIcon('trash')} ${escapeHtml(tSafe('mon_eliminar'))}</button>` : ''}
           </div>
         </td>
       </tr>`;
@@ -540,6 +544,7 @@ async function abrirModalVoucherAdmin(codigo, modoCancelar = false) {
     }
     const p = await res.json();
     const resCancelada = Boolean(resInfo && String(resInfo.estado || '').toLowerCase() === 'cancelada');
+    const yaEscaneadaQr = Boolean(resInfo && (resInfo.estadoEstadia === 'CHECKED_IN' || resInfo.estadoEstadia === 'CHECKED_OUT'));
     const rechazado = p.estado === 'RECHAZADO' || resCancelada;
     const aprobado = !rechazado && (p.estado === 'APROBADO' || p.estado === 'APROBADO_AUTO');
     if (chip) {
@@ -551,9 +556,11 @@ async function abrirModalVoucherAdmin(codigo, modoCancelar = false) {
     const montoFmt = Number(p.monto || 0).toFixed(2);
     const avisoCancelar = rechazado
       ? '<div class="qr-alert err" style="margin-bottom:14px;"><b>Reserva cancelada · Pago rechazado.</b> Este comprobante queda solo como registro histórico.</div>'
-      : (modoCancelar
-        ? '<div class="qr-alert warn" style="margin-bottom:14px;"><b>Verificación obligatoria:</b> Revise el comprobante adjunto antes de rechazar el pago y cancelar la reserva.</div>'
-        : '');
+      : yaEscaneadaQr
+        ? `<div class="qr-alert ok" style="margin-bottom:14px;"><b>Reserva ya escaneada por QR (${escapeHtml(resInfo.estadoEstadia)}).</b> El comprobante está cerrado y no puede volver a confirmarse ni rechazarse.</div>`
+        : (modoCancelar
+          ? '<div class="qr-alert warn" style="margin-bottom:14px;"><b>Verificación obligatoria:</b> Revise el comprobante adjunto antes de rechazar el pago y cancelar la reserva.</div>'
+          : '');
     const visorHtml = p.voucherImagen
       ? `
       <div class="va-viewer-card">
@@ -606,7 +613,7 @@ async function abrirModalVoucherAdmin(codigo, modoCancelar = false) {
             <div><span>Estado Pago</span><b>${escapeHtml(rechazado ? 'RECHAZADO' : p.estado)}</b></div>
             <div><span>Reportado</span><b>${escapeHtml(formatearFechaHora(p.creadoEn))}</b></div>
           </div>
-          ${!rechazado ? `
+          ${!rechazado && !yaEscaneadaQr ? `
           <div class="va-checklist">
             <b>Verificación rápida antes de aprobar:</b>
             <span>1. El monto recibido coincide con <b>S/ ${montoFmt}</b>.</span>
@@ -614,7 +621,7 @@ async function abrirModalVoucherAdmin(codigo, modoCancelar = false) {
             <span>3. Fecha, hora y N° de operación son válidos y recientes.</span>
           </div>` : ''}
           ${p.verificadoPor ? `<p class="panel-hint" style="margin:0;">Verificado por <b>${escapeHtml(p.verificadoPor)}</b> (${escapeHtml(formatearFechaHora(p.verificadoEn))})</p>` : ''}
-          ${puedeVerificar && !rechazado ? `
+          ${puedeVerificar && !rechazado && !yaEscaneadaQr ? `
             <div class="voucher-actions-bar" style="margin-top:4px;">
               ${!aprobado ? `<button type="button" class="btn btn-primario btn-ico-inline" id="btnAprobarVoucher">${svgIcon('check')} Aprobar Pago y Confirmar</button>` : ''}
               <button type="button" class="btn-sm btn-cancelar btn-ico-inline" id="btnRechazarVoucher" style="padding:12px 18px;">${svgIcon('x')} Rechazar Pago y Cancelar Reserva</button>
@@ -676,6 +683,13 @@ async function abrirModalVoucherAdmin(codigo, modoCancelar = false) {
 }
 
 async function verificarVoucherBackend(pagoId, aprobar) {
+  const lockKey = 'pago:' + pagoId;
+  if (operacionesEnCurso.has(lockKey)) return;
+  operacionesEnCurso.add(lockKey);
+  const btnAp = document.getElementById('btnAprobarVoucher');
+  const btnRe = document.getElementById('btnRechazarVoucher');
+  if (btnAp) btnAp.disabled = true;
+  if (btnRe) btnRe.disabled = true;
   try {
     const res = await fetchAdmin(API_RESERVAS + '/api/pagos/' + encodeURIComponent(pagoId) + '/verificar', {
       method: 'POST',
@@ -683,48 +697,77 @@ async function verificarVoucherBackend(pagoId, aprobar) {
     });
     if (!res.ok) {
       const d = await res.json().catch(() => ({}));
-      showToast(d.error || 'No se pudo actualizar el pago.', 'err');
+      showToast(d.error || 'No se pudo actualizar el pago.', res.status === 409 ? 'warn' : 'err', 4500);
+      if (res.status === 409) {
+        cerrarModalVoucher();
+        renderReservas();
+      }
       return;
     }
     showToast(aprobar ? 'Pago aprobado y reserva CONFIRMADA. Se envió correo al cliente.' : 'Comprobante rechazado y reserva CANCELADA (fechas liberadas).', aprobar ? 'ok' : 'warn', 4200);
     calCache = null;
     cerrarModalVoucher();
     renderReservas();
-  } catch (e) {}
+  } catch (e) {
+  } finally {
+    operacionesEnCurso.delete(lockKey);
+    if (btnAp) btnAp.disabled = false;
+    if (btnRe) btnRe.disabled = false;
+  }
 }
 
 async function accionReservaBackend(codigo, estado, pagoTipo = '', monto = 0) {
+  const lockKey = 'res:' + codigo;
+  if (operacionesEnCurso.has(lockKey)) return;
   const esCobroEfectivo = estado === 'Confirmada' && pagoTipo === 'efectivo';
   const pregunta = esCobroEfectivo
     ? `¿Confirma que cobró S/ ${Number(monto).toFixed(2)} en EFECTIVO en recepción para la reserva ${codigo}? (Se confirmará la reserva y se aprobará el pago en Caja)`
     : `¿Desea ${estado === 'Confirmada' ? 'confirmar' : 'cancelar'} la reserva ${codigo}?`;
   if (!confirm(pregunta)) return;
+  operacionesEnCurso.add(lockKey);
   try {
-    await fetchAdmin(API_RESERVAS + '/api/reservas/' + encodeURIComponent(codigo) + '/estado', {
+    const res = await fetchAdmin(API_RESERVAS + '/api/reservas/' + encodeURIComponent(codigo) + '/estado', {
       method: 'PATCH',
       body: JSON.stringify({ estado })
     });
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      showToast(d.error || 'No se pudo actualizar la reserva.', res.status === 409 ? 'warn' : 'err', 4500);
+      return;
+    }
     showToast(esCobroEfectivo
       ? `Cobro de S/ ${Number(monto).toFixed(2)} en efectivo registrado. Reserva ${codigo} CONFIRMADA y lista para Check-in QR.`
       : `Reserva ${codigo} actualizada a ${estado}.`, 'ok', 4200);
-  } catch (e) {}
+  } catch (e) {
+  } finally {
+    operacionesEnCurso.delete(lockKey);
+  }
   calCache = null;
   renderReservas();
 }
 
 async function asignarHabitacion(codigo) {
+  const lockKey = 'hab:' + codigo;
+  if (operacionesEnCurso.has(lockKey)) return;
   const inp = document.getElementById('hab_' + codigo);
   const num = inp ? inp.value.trim() : '';
   if (!num) { showToast('Ingrese el número de habitación (ej. 101, 204, 403).', 'warn'); return; }
+  operacionesEnCurso.add(lockKey);
   try {
     const res = await fetchAdmin(API_RESERVAS + '/api/reservas/' + encodeURIComponent(codigo) + '/habitacion', {
       method: 'PATCH',
       body: JSON.stringify({ numeroHabitacion: num })
     });
-    if (!res.ok) throw new Error('bad');
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      showToast(d.error || 'No se pudo asignar la habitación.', res.status === 409 ? 'warn' : 'err', 4500);
+      return;
+    }
     showToast(`Habitación ${num} asignada a ${codigo}.`, 'ok');
   } catch (e) {
     if (e.message !== '401') showToast('No se pudo asignar la habitación.', 'err');
+  } finally {
+    operacionesEnCurso.delete(lockKey);
   }
   renderReservas();
 }

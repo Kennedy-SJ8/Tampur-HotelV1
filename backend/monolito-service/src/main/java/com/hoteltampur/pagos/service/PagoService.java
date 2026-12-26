@@ -22,6 +22,7 @@ import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -45,6 +46,11 @@ public class PagoService {
     private final AuditLogService auditLogService;
     private final Clock clock;
     private final String webhookSecret;
+    private final ConcurrentHashMap<String, Object> pagoLocks = new ConcurrentHashMap<>();
+
+    private Object lockForReserva(String codigo) {
+        return pagoLocks.computeIfAbsent(codigo == null ? "" : codigo.trim().toUpperCase(), k -> new Object());
+    }
 
     public PagoService(PagoRepository pagoRepo,
                        ReservaRepository reservaRepo,
@@ -73,8 +79,14 @@ public class PagoService {
         ReservaEntity reserva = reservaRepo.findByCodigoIgnoreCase(r.codigoReserva().trim())
                 .orElseThrow(() -> new IllegalArgumentException("La reserva indicada no existe."));
 
-        String metodo = (r.metodo() == null || r.metodo().isBlank())
-                ? "efectivo" : r.metodo().trim().toLowerCase();
+        synchronized (lockForReserva(reserva.getCodigo())) {
+            Optional<PagoEntity> pagoExistente = pagoRepo.findTopByCodigoReservaIgnoreCaseOrderByCreadoEnDesc(reserva.getCodigo());
+            if (pagoExistente.isPresent() && !"RECHAZADO".equalsIgnoreCase(pagoExistente.get().getEstado())) {
+                return toPagoRecord(pagoExistente.get());
+            }
+
+            String metodo = (r.metodo() == null || r.metodo().isBlank())
+                    ? "efectivo" : r.metodo().trim().toLowerCase();
 
         MetodoPagoStrategy estrategia = estrategias.stream()
                 .filter(e -> e.soporta(metodo))
@@ -130,46 +142,71 @@ public class PagoService {
             );
         }
 
-        return toPagoRecord(entity);
+            return toPagoRecord(entity);
+        }
     }
 
     @Transactional
     public PagoDetalle verificarPago(String pagoId, boolean aprobar, String operador, String ip) {
-        PagoEntity pago = pagoRepo.findById(pagoId)
+        PagoEntity pagoInicial = pagoRepo.findById(pagoId)
                 .orElseThrow(() -> new IllegalArgumentException("Pago no encontrado."));
 
-        pago.setEstado(aprobar ? "APROBADO" : "RECHAZADO");
-        pago.setVerificadoPor(operador);
-        pago.setVerificadoEn(LocalDateTime.now(clock));
-        pagoRepo.save(pago);
+        synchronized (lockForReserva(pagoInicial.getCodigoReserva())) {
+            PagoEntity pago = pagoRepo.findById(pagoId)
+                    .orElseThrow(() -> new IllegalArgumentException("Pago no encontrado."));
 
-        reservaRepo.findByCodigoIgnoreCase(pago.getCodigoReserva()).ifPresent(reserva -> {
-            if (aprobar) {
-                reserva.setEstado("Confirmada");
-                if ("CANCELADA".equalsIgnoreCase(reserva.getEstadoEstadia())
-                        || "RECHAZADA".equalsIgnoreCase(reserva.getEstadoEstadia())) {
-                    reserva.setEstadoEstadia("PENDIENTE");
+            Optional<ReservaEntity> resOpt = reservaRepo.findByCodigoIgnoreCase(pago.getCodigoReserva());
+            if (resOpt.isPresent()) {
+                String estQr = resOpt.get().getEstadoEstadia() == null ? "PENDIENTE" : resOpt.get().getEstadoEstadia().toUpperCase();
+                if ("CHECKED_IN".equals(estQr) || "CHECKED_OUT".equals(estQr)) {
+                    throw new IllegalStateException("La reserva " + resOpt.get().getCodigo()
+                            + " ya fue escaneada por QR (" + estQr + ") y no puede volver a confirmarse ni rechazarse.");
                 }
-                reservaRepo.save(reserva);
-                auditLogService.registrarActual("PAGO_APROBADO", "reservas/" + reserva.getCodigo(),
-                        String.format("%s S/ %.2f verificado (%s)", pago.getMetodo().toUpperCase(),
-                                pago.getMonto() != null ? pago.getMonto() : 0.0, pago.getVoucher()), ip);
-                notificacionPagoPort.enviarConfirmacionPago(
-                        reserva.getCorreo(), reserva.getNombre(), reserva.getCodigo(),
-                        pago.getVoucher(), pago.getMetodo(), pago.getMonto(), "APROBADO"
-                );
-            } else {
-                reserva.setEstado("Cancelada");
-                reserva.setEstadoEstadia("CANCELADA");
-                disponibilidadService.liberarFechasDeReserva(reserva.getCodigo());
-                reservaRepo.save(reserva);
-                auditLogService.registrarActual("PAGO_RECHAZADO", "reservas/" + reserva.getCodigo(),
-                        String.format("%s S/ %.2f rechazado (%s) - Reserva cancelada", pago.getMetodo().toUpperCase(),
-                                pago.getMonto() != null ? pago.getMonto() : 0.0, pago.getVoucher()), ip);
             }
-        });
 
-        return toPagoDetalle(pago);
+            boolean yaAprobado = "APROBADO".equalsIgnoreCase(pago.getEstado()) || "APROBADO_AUTO".equalsIgnoreCase(pago.getEstado());
+            boolean yaRechazado = "RECHAZADO".equalsIgnoreCase(pago.getEstado());
+            if (aprobar && yaAprobado) {
+                throw new IllegalStateException("Este pago ya fue aprobado anteriormente por "
+                        + (pago.getVerificadoPor() != null ? pago.getVerificadoPor() : "recepción") + ".");
+            }
+            if (!aprobar && yaRechazado) {
+                throw new IllegalStateException("Este pago ya fue rechazado y la reserva ya está cancelada.");
+            }
+
+            pago.setEstado(aprobar ? "APROBADO" : "RECHAZADO");
+            pago.setVerificadoPor(operador);
+            pago.setVerificadoEn(LocalDateTime.now(clock));
+            pagoRepo.save(pago);
+
+            resOpt.ifPresent(reserva -> {
+                if (aprobar) {
+                    reserva.setEstado("Confirmada");
+                    if ("CANCELADA".equalsIgnoreCase(reserva.getEstadoEstadia())
+                            || "RECHAZADA".equalsIgnoreCase(reserva.getEstadoEstadia())) {
+                        reserva.setEstadoEstadia("PENDIENTE");
+                    }
+                    reservaRepo.save(reserva);
+                    auditLogService.registrarActual("PAGO_APROBADO", "reservas/" + reserva.getCodigo(),
+                            String.format("%s S/ %.2f verificado (%s)", pago.getMetodo().toUpperCase(),
+                                    pago.getMonto() != null ? pago.getMonto() : 0.0, pago.getVoucher()), ip);
+                    notificacionPagoPort.enviarConfirmacionPago(
+                            reserva.getCorreo(), reserva.getNombre(), reserva.getCodigo(),
+                            pago.getVoucher(), pago.getMetodo(), pago.getMonto(), "APROBADO"
+                    );
+                } else {
+                    reserva.setEstado("Cancelada");
+                    reserva.setEstadoEstadia("CANCELADA");
+                    disponibilidadService.liberarFechasDeReserva(reserva.getCodigo());
+                    reservaRepo.save(reserva);
+                    auditLogService.registrarActual("PAGO_RECHAZADO", "reservas/" + reserva.getCodigo(),
+                            String.format("%s S/ %.2f rechazado (%s) - Reserva cancelada", pago.getMetodo().toUpperCase(),
+                                    pago.getMonto() != null ? pago.getMonto() : 0.0, pago.getVoucher()), ip);
+                }
+            });
+
+            return toPagoDetalle(pago);
+        }
     }
 
     /**

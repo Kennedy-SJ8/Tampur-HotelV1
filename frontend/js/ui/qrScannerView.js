@@ -7,6 +7,7 @@ import { exportarReporteExcelProfesional } from '../services/excelReportService.
 let qrScannerInst = null;
 let qrCamaraActiva = false;
 let qrCamaraIniciando = false;
+let qrEscaneoEnCurso = false;
 let qrUltimoTexto = '';
 let qrUltimoTs = 0;
 let qrFallosLectura = 0;
@@ -116,7 +117,8 @@ export async function iniciarCamaraQr() {
         { fps: 10, qrbox: { width: 240, height: 240 } },
         decodedText => {
           const ahora = Date.now();
-          if (decodedText === qrUltimoTexto && ahora - qrUltimoTs < 2800) return;
+          if (qrEscaneoEnCurso) return;
+          if (decodedText === qrUltimoTexto && ahora - qrUltimoTs < 5000) return;
           qrUltimoTexto = decodedText;
           qrUltimoTs = ahora;
           procesarLecturaQr(decodedText, 'QR_CAMARA');
@@ -409,6 +411,8 @@ async function prevalidarQrBackend(codigoQr, metodoEscaneo) {
 }
 
 export async function ejecutarEscaneoQrBackend(codigoQr, accion, metodoEscaneo, forzar) {
+  if (qrEscaneoEnCurso) return;
+  qrEscaneoEnCurso = true;
   const fb = document.getElementById('qrScanFeedback');
   const obsVal = document.getElementById('qrObservacionInput')?.value.trim() || '';
   if (fb) fb.innerHTML = '<div class="qr-alert info">Procesando escaneo QR...</div>';
@@ -490,6 +494,8 @@ export async function ejecutarEscaneoQrBackend(codigoQr, accion, metodoEscaneo, 
     }
   } catch (e) {
     if (e.message !== '401' && fb) fb.innerHTML = '<div class="qr-alert err">Error de red al procesar el escaneo QR.</div>';
+  } finally {
+    qrEscaneoEnCurso = false;
   }
 }
 

@@ -70,12 +70,18 @@ public class PagosController {
 
     @PostMapping("/pagos/{id}/verificar")
     @PreAuthorize("hasAnyRole('SUPERADMIN', 'RECEPCION')")
-    public ResponseEntity<PagoDetalle> verificarPago(@PathVariable String id,
-                                                     @RequestBody VerificarPagoRequest body,
-                                                     Authentication auth,
-                                                     HttpServletRequest req) {
+    public ResponseEntity<?> verificarPago(@PathVariable String id,
+                                           @RequestBody VerificarPagoRequest body,
+                                           Authentication auth,
+                                           HttpServletRequest req) {
         String operador = auth != null ? auth.getName() : "recepcion";
-        return ResponseEntity.ok(pagoService.verificarPago(id, body.aprobar(), operador, req.getRemoteAddr()));
+        try {
+            return ResponseEntity.ok(pagoService.verificarPago(id, body.aprobar(), operador, req.getRemoteAddr()));
+        } catch (IllegalStateException ex) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", ex.getMessage()));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+        }
     }
 
     @PostMapping("/pagos/webhook-billetera")

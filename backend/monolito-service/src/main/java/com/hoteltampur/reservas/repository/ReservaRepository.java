@@ -46,6 +46,14 @@ public interface ReservaRepository extends JpaRepository<ReservaEntity, String> 
 
     List<ReservaEntity> findByQrTokenIsNull();
 
+    @Query("SELECT r FROM ReservaEntity r WHERE UPPER(r.dni) = UPPER(:dni) " +
+           "AND r.estado <> 'Cancelada' " +
+           "AND (r.estadoEstadia IS NULL OR r.estadoEstadia <> 'CHECKED_OUT') " +
+           "AND r.fechaSalida > :fechaEntrada AND r.fechaEntrada < :fechaSalida")
+    List<ReservaEntity> buscarSolapamientoPorHuesped(@Param("dni") String dni,
+                                                     @Param("fechaEntrada") LocalDate fechaEntrada,
+                                                     @Param("fechaSalida") LocalDate fechaSalida);
+
     @Query("SELECT r FROM ReservaEntity r WHERE r.dni = :dni " +
            "AND r.tipoHabitacion = :tipo " +
            "AND r.fechaEntrada = :fechaEntrada " +

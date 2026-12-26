@@ -515,11 +515,20 @@ export async function confirmarReserva() {
   }
 
   if (respuesta && respuesta.status === 409) {
-    const data = await respuesta.json();
-    const ex = data.reservaExistente;
-    codigo = ex.codigo; total = ex.total; noches = ex.noches;
-    qrToken = ex.qrToken || codigo; numeroHabitacion = ex.numeroHabitacion || '';
-    desdeServidor = true; esDuplicada = true;
+    const data = await respuesta.json().catch(() => ({}));
+    if (data && data.reservaExistente) {
+      const ex = data.reservaExistente;
+      codigo = ex.codigo; total = ex.total; noches = ex.noches;
+      qrToken = ex.qrToken || codigo; numeroHabitacion = ex.numeroHabitacion || '';
+      desdeServidor = true; esDuplicada = true;
+    } else {
+      const msgConflicto = data?.error || 'Esta habitación acaba de ser reservada por otro huésped. Elija otra habitación o fechas.';
+      setFormSummary(msgConflicto);
+      showToast(msgConflicto, 'warn', 5200);
+      reservaEnProceso = false;
+      if (btn) { btn.disabled = false; btn.textContent = tSafe('reserva_confirmar'); }
+      return;
+    }
   } else if (respuesta && respuesta.ok) {
     const data = await respuesta.json();
     codigo = data.codigo; total = data.total; noches = data.noches;
