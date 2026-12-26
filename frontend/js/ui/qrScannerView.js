@@ -251,7 +251,12 @@ function pintarHistorialQr(eventos) {
 function procesarInputManualQr() {
   const inp = document.getElementById('qrManualInput');
   const val = (inp?.value || '').trim();
-  if (!val) return;
+  if (!val) {
+    const fb = document.getElementById('qrScanFeedback');
+    if (fb) fb.innerHTML = '<div class="qr-alert warn">Ingrese un código de reserva (ej. TMP-A1B2C3) o escanee el código QR del huésped.</div>';
+    inp?.focus();
+    return;
+  }
   procesarLecturaQr(val, 'MANUAL');
   inp.value = '';
   inp.focus();

@@ -17,7 +17,10 @@ import java.util.regex.Pattern;
 @Component
 public class ReservaValidator {
 
-    private static final Pattern PATRON_DNI = Pattern.compile("^[A-Za-z0-9]{6,12}$");
+    private static final Pattern PATRON_DNI_PERU = Pattern.compile("^\\d{8}$");
+    private static final Pattern PATRON_RUC_PERU = Pattern.compile("^(10|15|17|20)\\d{9}$");
+    private static final Pattern PATRON_CE = Pattern.compile("^[A-Za-z0-9]{8,12}$");
+    private static final Pattern PATRON_PASAPORTE = Pattern.compile("^[A-Za-z0-9\\-]{6,15}$");
     private static final Pattern PATRON_CORREO = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
     private static final Set<String> TIPOS_VALIDOS = Set.of("Simple", "Matrimonial", "Queen", "King");
 
@@ -36,8 +39,20 @@ public class ReservaValidator {
         if (esVacio(r.nombre()) || r.nombre().trim().length() < 3) {
             errores.add("El nombre completo es obligatorio (mínimo 3 caracteres).");
         }
-        if (esVacio(r.dni()) || !PATRON_DNI.matcher(r.dni().trim()).matches()) {
-            errores.add("El DNI (8 dígitos), RUC (11 dígitos) o pasaporte (6-12 alfanuméricos) no es válido.");
+        String doc = r.dni() == null ? "" : r.dni().trim();
+        String tipoDoc = r.tipoDocumento() == null ? "" : r.tipoDocumento().trim().toUpperCase();
+        if (esVacio(doc)) {
+            errores.add("Debe ingresar su documento de identidad (DNI, RUC, Pasaporte o CE).");
+        } else if ("DNI".equals(tipoDoc) && !PATRON_DNI_PERU.matcher(doc).matches()) {
+            errores.add("El DNI peruano debe tener exactamente 8 dígitos numéricos.");
+        } else if ("RUC".equals(tipoDoc) && !PATRON_RUC_PERU.matcher(doc).matches()) {
+            errores.add("El RUC debe tener 11 dígitos numéricos (iniciando con 10, 15, 17 o 20).");
+        } else if ("CE".equals(tipoDoc) && !PATRON_CE.matcher(doc).matches()) {
+            errores.add("El Carnet de Extranjería (CE) debe tener entre 8 y 12 caracteres alfanuméricos.");
+        } else if ("PASAPORTE".equals(tipoDoc) && !PATRON_PASAPORTE.matcher(doc).matches()) {
+            errores.add("El Pasaporte extranjero debe tener entre 6 y 15 caracteres (letras, números o guion).");
+        } else if (!PATRON_PASAPORTE.matcher(doc).matches()) {
+            errores.add("El documento ingresado no es válido (DNI 8 dígitos, RUC 11, CE 8-12 o Pasaporte 6-15).");
         }
         if (!esVacio(r.correo()) && !PATRON_CORREO.matcher(r.correo().trim()).matches()) {
             errores.add("El correo no tiene un formato válido.");

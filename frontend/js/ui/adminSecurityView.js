@@ -190,6 +190,18 @@ export async function renderSeguridadAdmin() {
   document.getElementById('btnCambiarMiClave')?.addEventListener('click', async () => {
     const claveActual = document.getElementById('secClaveActual').value;
     const claveNueva = document.getElementById('secClaveNueva').value;
+    if (!claveActual || !claveNueva) {
+      showToast('Complete la contraseña actual y la nueva contraseña.', 'warn');
+      return;
+    }
+    if (claveNueva.length < 8) {
+      showToast('La nueva contraseña debe tener al menos 8 caracteres.', 'warn');
+      return;
+    }
+    if (claveNueva === claveActual) {
+      showToast('La nueva contraseña debe ser diferente a la actual.', 'warn');
+      return;
+    }
     try {
       const res = await fetchAdmin(API_BACKOFFICE + '/api/admin/usuarios/mi-clave', {
         method: 'PATCH',
@@ -209,6 +221,18 @@ export async function renderSeguridadAdmin() {
       const nombre = document.getElementById('newUsrNombre').value.trim();
       const clave = document.getElementById('newUsrClave').value;
       const rol = document.getElementById('newUsrRol').value;
+      if (!/^[a-zA-Z0-9._-]{3,30}$/.test(usuario)) {
+        showToast('El usuario debe tener entre 3 y 30 caracteres (letras, números o punto).', 'warn');
+        return;
+      }
+      if (nombre.length < 3) {
+        showToast('Ingrese el nombre completo del operador (mín. 3 caracteres).', 'warn');
+        return;
+      }
+      if (clave.length < 8) {
+        showToast('La contraseña inicial debe tener al menos 8 caracteres.', 'warn');
+        return;
+      }
       try {
         const res = await fetchAdmin(API_BACKOFFICE + '/api/admin/usuarios', {
           method: 'POST',

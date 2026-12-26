@@ -93,26 +93,26 @@
       </div>
 
       <div class="buscador-dock">
-        <form class="buscador" id="buscador">
-          <div class="campo">
+        <form class="buscador" id="buscador" novalidate>
+          <div class="campo" id="campoEntrada">
             <div class="campo-ico">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
             </div>
             <div class="campo-inner">
               <label for="entrada" data-i18n="lbl_llegada">Llegada</label>
-              <input type="date" id="entrada" placeholder="Agregar fecha" required>
+              <input type="date" id="entrada" placeholder="Agregar fecha">
             </div>
           </div>
-          <div class="campo">
+          <div class="campo" id="campoSalida">
             <div class="campo-ico">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
             </div>
             <div class="campo-inner">
               <label for="salida" data-i18n="lbl_salida">Salida</label>
-              <input type="date" id="salida" placeholder="Agregar fecha" required>
+              <input type="date" id="salida" placeholder="Agregar fecha">
             </div>
           </div>
-          <div class="campo">
+          <div class="campo" id="campoHuespedes">
             <div class="campo-ico">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             </div>
@@ -126,6 +126,7 @@
           </div>
           <button type="submit" class="btn btn-primario" data-i18n="btn_buscar">Buscar</button>
         </form>
+        <div class="buscador-error" id="errBuscador" role="alert" aria-live="polite"></div>
       </div>
     </div>
   </section>
@@ -543,23 +544,26 @@
       </div>
 
       <div class="datos revelar">
-        <form class="formulario" id="formConsulta">
+        <form class="formulario" id="formConsulta" novalidate>
           <span class="form-kicker">Atención Directa</span>
           <h3 data-i18n="form_consulta">Envíe su consulta</h3>
           <p class="form-lead">¿Desea organizar una estadía especial o consultar disponibilidad grupal? Escríbanos directamente.</p>
           <div class="fila">
             <div class="campo-form">
-              <label data-i18n="form_nombre">Nombre</label>
-              <input type="text" id="cNombre" placeholder="Nombre completo" required>
+              <label for="cNombre" data-i18n="form_nombre">Nombre completo</label>
+              <input type="text" id="cNombre" placeholder="Nombre completo" maxlength="100">
+              <span class="campo-error" id="errCNombre"></span>
             </div>
             <div class="campo-form">
-              <label data-i18n="form_correo">Correo</label>
-              <input type="email" id="cCorreo" placeholder="correo@ejemplo.com" required>
+              <label for="cCorreo" data-i18n="form_correo">Correo electrónico</label>
+              <input type="email" id="cCorreo" placeholder="correo@ejemplo.com" maxlength="100">
+              <span class="campo-error" id="errCCorreo"></span>
             </div>
           </div>
           <div class="campo-form">
-            <label data-i18n="form_mensaje">Mensaje</label>
-            <textarea id="cMensaje" rows="4" placeholder="Quisiera información sobre..."></textarea>
+            <label for="cMensaje" data-i18n="form_mensaje">Mensaje</label>
+            <textarea id="cMensaje" rows="4" placeholder="Quisiera información sobre fechas, tarifas o habitaciones..." maxlength="600"></textarea>
+            <span class="campo-error" id="errCMensaje"></span>
           </div>
           <button class="btn btn-primario btn-full" type="submit" data-i18n="form_enviar">Enviar consulta</button>
         </form>
@@ -615,11 +619,24 @@
       <div class="campo-form"><label data-i18n="reserva_llegada">Llegada</label><input type="date" id="rEntrada" placeholder="Agregar fecha"><span class="campo-error" id="errEntrada"></span></div>
       <div class="campo-form"><label data-i18n="reserva_salida">Salida</label><input type="date" id="rSalida" placeholder="Agregar fecha"><span class="campo-error" id="errSalida"></span></div>
     </div>
+    <div class="campo-form" style="margin-bottom:12px;">
+      <label for="rTipoDoc">Tipo de documento (Perú o Extranjero)</label>
+      <select id="rTipoDoc">
+        <option value="DNI">DNI · Perú (8 dígitos · verificación RENIEC)</option>
+        <option value="RUC">RUC · Empresa Perú (11 dígitos · verificación SUNAT)</option>
+        <option value="PASAPORTE">Pasaporte · Huésped Extranjero (6–15 caracteres)</option>
+        <option value="CE">Carnet de Extranjería · CE (8–12 caracteres)</option>
+      </select>
+      <div class="doc-foreign-banner" id="rExtranjeroTip" style="display:none;">
+        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        <span id="rExtranjeroTipTxt">Huésped extranjero: ingrese su N° de Pasaporte y escriba su nombre completo tal como figura en su documento. No requiere consulta RENIEC.</span>
+      </div>
+    </div>
     <div class="fila">
       <div class="campo-form">
-        <label data-i18n="reserva_dni">DNI / RUC / Pasaporte</label>
+        <label id="lblDocNumero" for="rDni" data-i18n="reserva_dni">Número de DNI</label>
         <div class="doc-search-wrap">
-          <input type="text" id="rDni" placeholder="8 dígitos DNI o 11 RUC" maxlength="12" autocomplete="off">
+          <input type="text" id="rDni" placeholder="8 dígitos (ej. 46027897)" maxlength="15" autocomplete="off">
           <button type="button" class="btn-doc-buscar" id="btnBuscarDoc" onclick="consultarDecolectaReserva()" title="Verificar con Decolecta (RENIEC / SUNAT)">
             <span class="doc-btn-txt" data-i18n="reserva_buscar_doc">Buscar</span>
           </button>
@@ -628,7 +645,7 @@
         <span class="campo-error" id="errDni"></span>
       </div>
       <div class="campo-form">
-        <label data-i18n="reserva_nombre">Nombre completo / Razón social</label>
+        <label for="rNombre" data-i18n="reserva_nombre">Nombre completo / Razón social</label>
         <input type="text" id="rNombre" placeholder="Se autocompleta con DNI/RUC" maxlength="120">
         <span class="campo-error" id="errNombre"></span>
       </div>
@@ -677,6 +694,7 @@
         <div class="campo-form" style="text-align:left;margin-bottom:12px;">
           <label for="rOperacion">N° de operación / referencia (opcional)</label>
           <input type="text" id="rOperacion" placeholder="Ej: 12345678" maxlength="32">
+          <span class="campo-error" id="errOperacion"></span>
         </div>
         <label class="pago-voucher-btn" for="rVoucher" data-i18n="pago_subir">Adjuntar captura de comprobante</label>
         <input type="file" id="rVoucher" accept="image/*" style="display:none" onchange="mostrarNombreArchivo(this)">
@@ -689,7 +707,8 @@
       <span id="rDetalle">Seleccione fechas</span>
       <span style="text-align:right"><b id="rTotal">S/ 0</b><br><span id="rTotalConv" style="font-size:.82rem;color:var(--text-muted)"></span></span>
     </div>
-    <button class="btn btn-primario" id="btnConfirmarReserva" style="width:100%;justify-content:center;margin-top:16px" onclick="confirmarReserva()" data-i18n="reserva_confirmar">Confirmar reserva</button>
+    <div class="form-validation-summary" id="rFormSummary" role="alert" aria-live="polite"></div>
+    <button class="btn btn-primario" id="btnConfirmarReserva" style="width:100%;justify-content:center;margin-top:14px" onclick="confirmarReserva()" data-i18n="reserva_confirmar">Confirmar reserva</button>
   </div>
 
   <div class="caja" id="cajaExito" style="display:none; text-align:center; padding: 44px 34px;">
@@ -740,12 +759,14 @@
       <h3>Mi Pase Digital QR</h3>
       <p class="sub">Recupere su código QR personal para presentar en recepción.</p>
       <div class="campo-form">
-        <label>Código de reserva</label>
+        <label for="pCodigo">Código de reserva</label>
         <input type="text" id="pCodigo" placeholder="Ej: TMP-A1B2C3" maxlength="20" style="text-transform:uppercase">
+        <span class="campo-error" id="errPCodigo"></span>
       </div>
       <div class="campo-form">
-        <label>DNI / RUC / Pasaporte registrado</label>
-        <input type="text" id="pDni" placeholder="Ej: 46027897" maxlength="15">
+        <label for="pDni">DNI / RUC / Pasaporte / CE registrado</label>
+        <input type="text" id="pDni" placeholder="Ej: 46027897 o AB1234567" maxlength="15">
+        <span class="campo-error" id="errPDni"></span>
       </div>
       <div class="admin-error" id="pError"></div>
       <button type="button" class="btn btn-primario btn-full" id="btnConsultarPase" onclick="consultarMiPaseQr()">Ver mi Pase QR</button>

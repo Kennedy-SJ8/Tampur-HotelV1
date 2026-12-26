@@ -92,12 +92,46 @@ const obs = new IntersectionObserver(
 );
 document.querySelectorAll('.revelar').forEach(el => obs.observe(el));
 
-// Buscador Hero
+// Buscador Hero con validación clara de fechas
+function mostrarErrorBuscador(msg, camposInvalidos = []) {
+  const errEl = document.getElementById('errBuscador');
+  ['campoEntrada', 'campoSalida'].forEach(id => {
+    document.getElementById(id)?.classList.toggle('campo-invalido', camposInvalidos.includes(id));
+  });
+  if (errEl) {
+    errEl.textContent = msg || '';
+    errEl.classList.toggle('visible', Boolean(msg));
+  }
+}
+
+['entrada', 'salida'].forEach(id => {
+  document.getElementById(id)?.addEventListener('change', () => mostrarErrorBuscador('', []));
+});
+
 document.getElementById('buscador')?.addEventListener('submit', e => {
   e.preventDefault();
   const en = document.getElementById('entrada').value;
   const sa = document.getElementById('salida').value;
   const huespedes = document.getElementById('huespedes').value;
+
+  if (!en && !sa) {
+    mostrarErrorBuscador('Seleccione la fecha de llegada y de salida para consultar disponibilidad.', ['campoEntrada', 'campoSalida']);
+    return;
+  }
+  if (!en) {
+    mostrarErrorBuscador('Seleccione la fecha de llegada.', ['campoEntrada']);
+    return;
+  }
+  if (!sa) {
+    mostrarErrorBuscador('Seleccione la fecha de salida.', ['campoSalida']);
+    return;
+  }
+  if (sa <= en) {
+    mostrarErrorBuscador('La fecha de salida debe ser posterior a la fecha de llegada.', ['campoSalida']);
+    return;
+  }
+
+  mostrarErrorBuscador('', []);
   document.getElementById('pisos')?.scrollIntoView({ behavior: 'smooth' }) || document.getElementById('habitaciones')?.scrollIntoView({ behavior: 'smooth' });
 
   const rE = document.getElementById('rEntrada');
@@ -106,6 +140,7 @@ document.getElementById('buscador')?.addEventListener('submit', e => {
   if (sa) { if (rS._flatpickr) rS._flatpickr.setDate(sa); else rS.value = sa; }
   const selH = document.getElementById('rHuespedes');
   if (selH) selH.value = huespedes;
+  showToast('Fechas aplicadas. Elija su habitación preferida en el plano.', 'ok', 2800);
 });
 
 document.getElementById('huespedes')?.addEventListener('change', function () {
@@ -132,14 +167,56 @@ document.getElementById('huespedes')?.addEventListener('change', function () {
   });
 });
 
-// Formulario consulta WhatsApp
+// Formulario consulta WhatsApp con validación inline completa
+function setConsultaErr(inputId, errId, msg, ok) {
+  const inp = document.getElementById(inputId);
+  const err = document.getElementById(errId);
+  if (err) err.textContent = msg || '';
+  if (inp) {
+    inp.classList.remove('input-ok', 'input-err');
+    if (msg && !ok) inp.classList.add('input-err');
+    else if (!msg && ok) inp.classList.add('input-ok');
+  }
+}
+
+function validarConsultaForm() {
+  const n = (document.getElementById('cNombre')?.value || '').trim();
+  const c = (document.getElementById('cCorreo')?.value || '').trim();
+  const m = (document.getElementById('cMensaje')?.value || '').trim();
+  let ok = true;
+
+  if (!n) { setConsultaErr('cNombre', 'errCNombre', 'Ingrese su nombre completo.'); ok = false; }
+  else if (n.length < 3) { setConsultaErr('cNombre', 'errCNombre', 'El nombre debe tener al menos 3 caracteres.'); ok = false; }
+  else setConsultaErr('cNombre', 'errCNombre', '', true);
+
+  if (!c) { setConsultaErr('cCorreo', 'errCCorreo', 'Ingrese su correo electrónico.'); ok = false; }
+  else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c)) { setConsultaErr('cCorreo', 'errCCorreo', 'Ingrese un correo electrónico válido.'); ok = false; }
+  else setConsultaErr('cCorreo', 'errCCorreo', '', true);
+
+  if (!m) { setConsultaErr('cMensaje', 'errCMensaje', 'Escriba brevemente su consulta.'); ok = false; }
+  else if (m.length < 5) { setConsultaErr('cMensaje', 'errCMensaje', 'El mensaje debe tener al menos 5 caracteres.'); ok = false; }
+  else setConsultaErr('cMensaje', 'errCMensaje', '', true);
+
+  return { ok, n, c, m };
+}
+
+['cNombre', 'cCorreo', 'cMensaje'].forEach(id => {
+  document.getElementById(id)?.addEventListener('blur', () => {
+    const val = document.getElementById(id).value.trim();
+    if (val) validarConsultaForm();
+  });
+});
+
 document.getElementById('formConsulta')?.addEventListener('submit', e => {
   e.preventDefault();
-  const n = document.getElementById('cNombre').value.trim();
-  const c = document.getElementById('cCorreo').value.trim();
-  if (!n || !c) { showToast('Complete nombre y correo.', 'warn'); return; }
-  const msg = 'Hola, soy ' + encodeURIComponent(n) + '. ' + encodeURIComponent(document.getElementById('cMensaje').value || 'Quisiera información del hotel.');
+  const { ok, n, c, m } = validarConsultaForm();
+  if (!ok) {
+    showToast('Complete los campos marcados en rojo para enviar su consulta.', 'warn', 3200);
+    return;
+  }
+  const msg = 'Hola, soy ' + encodeURIComponent(n) + ' (' + encodeURIComponent(c) + '). ' + encodeURIComponent(m);
   window.open('https://wa.me/51943370504?text=' + msg, '_blank');
+  showToast('Abriendo WhatsApp con su consulta...', 'ok', 2800);
 });
 
 // Tecla Escape global
