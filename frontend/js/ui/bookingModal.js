@@ -2,6 +2,7 @@
 
 import { API_RESERVAS, API_PAGOS, fetchWithTimeout } from '../core/apiClient.js';
 import { escapeHtml, parseFechaLocal, formatearFechaHora, construirQrPayload, badgeEstadoEstadia, showToast } from '../core/utils.js';
+import { validarDocumento, validarTelefono, validarNombre, validarCorreo, validarRangoFechas, validarNumeroOperacion } from '../core/validators.js';
 import { TARIFAS, monedaActual, formatearPrecio } from '../services/hotelCatalog.js';
 import { consultarDecolectaApi } from '../services/decolectaService.js';
 import { renderQrSvg, descargarPaseQrPng, copiarEnlacePase, compartirPaseWhatsapp } from '../services/qrPassService.js';
@@ -79,6 +80,8 @@ export function actualizarTipoDocumento() {
   const lbl = document.getElementById('lblDocNumero');
   const inp = document.getElementById('rDni');
   const inpNom = document.getElementById('rNombre');
+  const lblTel = document.getElementById('lblTelefono');
+  const inpTel = document.getElementById('rTelefono');
   const btn = document.getElementById('btnBuscarDoc');
   const tip = document.getElementById('rExtranjeroTip');
   const tipTxt = document.getElementById('rExtranjeroTipTxt');
@@ -91,121 +94,80 @@ export function actualizarTipoDocumento() {
     if (lbl) lbl.textContent = 'Número de DNI (Perú)';
     if (inp) { inp.placeholder = '8 dígitos (ej. 46027897)'; inp.maxLength = 8; }
     if (inpNom) inpNom.placeholder = 'Se autocompleta con RENIEC';
+    if (lblTel) lblTel.textContent = 'Celular Perú (opcional · empieza con 9)';
+    if (inpTel) inpTel.placeholder = 'Ej: 943 370 504';
     if (btn) btn.style.display = 'inline-flex';
     if (tip) tip.style.display = 'none';
   } else if (tipo === 'RUC') {
     if (lbl) lbl.textContent = 'Número de RUC (Perú)';
     if (inp) { inp.placeholder = '11 dígitos (ej. 20123456789)'; inp.maxLength = 11; }
     if (inpNom) inpNom.placeholder = 'Razón social (autocompleta SUNAT)';
+    if (lblTel) lblTel.textContent = 'Celular Perú (opcional · empieza con 9)';
+    if (inpTel) inpTel.placeholder = 'Ej: 943 370 504';
     if (btn) btn.style.display = 'inline-flex';
     if (tip) tip.style.display = 'none';
   } else if (tipo === 'PASAPORTE') {
     if (lbl) lbl.textContent = 'N° de Pasaporte (Extranjero)';
     if (inp) { inp.placeholder = 'Ej: AB1234567 (6–15 caracteres)'; inp.maxLength = 15; }
-    if (inpNom) inpNom.placeholder = 'Nombre completo según su pasaporte';
+    if (inpNom) inpNom.placeholder = 'Nombre y apellido según pasaporte';
+    if (lblTel) lblTel.textContent = 'Teléfono / WhatsApp (+código país)';
+    if (inpTel) inpTel.placeholder = 'Ej: +56 9 1234 5678 o +1 555 123 4567';
     if (btn) btn.style.display = 'none';
     if (tip) tip.style.display = 'flex';
-    if (tipTxt) tipTxt.textContent = 'Huésped extranjero: ingrese su N° de Pasaporte y escriba su nombre completo tal como figura en su documento. No requiere consulta RENIEC.';
+    if (tipTxt) tipTxt.textContent = 'Huésped extranjero: ingrese su N° de Pasaporte, nombre completo y, si indica teléfono, agregue "+" con su código de país (ej. +56, +1, +34) o un celular de Perú empezando con 9.';
   } else {
     if (lbl) lbl.textContent = 'Carnet de Extranjería (CE)';
     if (inp) { inp.placeholder = 'Ej: 001234567 (8–12 caracteres)'; inp.maxLength = 12; }
-    if (inpNom) inpNom.placeholder = 'Nombre completo según su CE';
+    if (inpNom) inpNom.placeholder = 'Nombre y apellido según su CE';
+    if (lblTel) lblTel.textContent = 'Celular Perú (9 dígitos) o +código país';
+    if (inpTel) inpTel.placeholder = 'Ej: 943 370 504 o +56 9 1234 5678';
     if (btn) btn.style.display = 'none';
     if (tip) tip.style.display = 'flex';
-    if (tipTxt) tipTxt.textContent = 'Residente extranjero: ingrese su Carnet de Extranjería (CE) y su nombre completo. No requiere consulta RENIEC.';
+    if (tipTxt) tipTxt.textContent = 'Residente extranjero: ingrese su Carnet de Extranjería (CE) y nombre completo. Acepta celular peruano (9 dígitos empezando con 9) o teléfono internacional con "+".';
   }
+
+  if (inpTel && inpTel.value.trim()) valTelefono(inpTel.value);
 }
 
 function valNombre(v) {
-  v = (v || '').trim();
-  if (!v) { setError('errNombre', 'Ingrese su nombre completo o razón social.'); return false; }
-  if (v.length < 3) { setError('errNombre', 'El nombre debe tener al menos 3 caracteres.'); return false; }
-  if (!/^[a-záéíóúñü0-9\s.,&'\-]+$/i.test(v)) { setError('errNombre', 'Contiene caracteres no permitidos.'); return false; }
-  setError('errNombre', '', true);
-  return true;
+  const res = validarNombre(v, getTipoDocSeleccionado());
+  setError('errNombre', res.error, res.ok);
+  return res.ok;
 }
 
 function valDni(v) {
-  v = (v || '').trim();
-  const tipo = getTipoDocSeleccionado();
-  if (!v) {
-    const mapa = {
-      DNI: 'Ingrese su DNI peruano de 8 dígitos.',
-      RUC: 'Ingrese su RUC de 11 dígitos.',
-      PASAPORTE: 'Ingrese su número de Pasaporte.',
-      CE: 'Ingrese su Carnet de Extranjería (CE).'
-    };
-    setError('errDni', mapa[tipo] || 'Ingrese su documento de identidad.');
-    return false;
-  }
-  if (tipo === 'DNI' && !/^\d{8}$/.test(v)) {
-    setError('errDni', 'El DNI peruano debe tener exactamente 8 dígitos numéricos.');
-    return false;
-  }
-  if (tipo === 'RUC' && !/^(10|15|17|20)\d{9}$/.test(v)) {
-    setError('errDni', 'El RUC debe tener 11 dígitos (empezar en 10, 15, 17 o 20).');
-    return false;
-  }
-  if (tipo === 'CE' && !/^[A-Za-z0-9]{8,12}$/.test(v)) {
-    setError('errDni', 'El Carnet de Extranjería (CE) debe tener entre 8 y 12 caracteres alfanuméricos.');
-    return false;
-  }
-  if (tipo === 'PASAPORTE' && !/^[A-Za-z0-9\-]{6,15}$/.test(v)) {
-    setError('errDni', 'El Pasaporte debe tener entre 6 y 15 caracteres (letras, números o guion).');
-    return false;
-  }
-  setError('errDni', '', true);
-  return true;
+  const res = validarDocumento(v, getTipoDocSeleccionado());
+  setError('errDni', res.error, res.ok);
+  return res.ok;
 }
 
 function valCorreo(v) {
-  v = (v || '').trim();
-  if (!v) { setError('errCorreo', 'Ingrese su correo electrónico para recibir su Pase QR.'); return false; }
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { setError('errCorreo', 'Ingrese un correo válido (ej. nombre@correo.com).'); return false; }
-  setError('errCorreo', '', true);
-  return true;
+  const res = validarCorreo(v);
+  setError('errCorreo', res.error, res.ok);
+  return res.ok;
 }
 
 function valTelefono(v) {
-  v = (v || '').trim();
-  if (!v) { setError('errTelefono', ''); return true; }
-  const limpio = v.replace(/[\s\-()]/g, '');
-  if (!/^\+?[0-9]{7,15}$/.test(limpio)) {
-    setError('errTelefono', 'Teléfono inválido. Ej: 943 000 000 o +56 9 1234 5678.');
-    return false;
-  }
-  setError('errTelefono', '', true);
-  return true;
+  const res = validarTelefono(v, getTipoDocSeleccionado(), false);
+  const tieneTexto = String(v || '').trim().length > 0;
+  setError('errTelefono', res.error, tieneTexto ? res.ok : undefined);
+  return res.ok;
 }
 
 function valOperacion(v) {
-  v = (v || '').trim();
-  if (!v) { setError('errOperacion', ''); return true; }
-  if (!/^[A-Za-z0-9\-]{4,32}$/.test(v)) {
-    setError('errOperacion', 'El N° de operación debe tener al menos 4 caracteres alfanuméricos.');
-    return false;
-  }
-  setError('errOperacion', '', true);
-  return true;
+  const res = validarNumeroOperacion(v);
+  const tieneTexto = String(v || '').trim().length > 0;
+  setError('errOperacion', res.error, tieneTexto ? res.ok : undefined);
+  return res.ok;
 }
 
 function valFechas() {
   const en = document.getElementById('rEntrada').value;
   const sa = document.getElementById('rSalida').value;
-  const hoy = new Date();
-  hoy.setHours(0, 0, 0, 0);
-  const dEn = parseFechaLocal(en);
-  const dSa = parseFechaLocal(sa);
-  let ok = true;
-  if (!dEn) { setError('errEntrada', 'Seleccione la fecha de llegada.'); ok = false; }
-  else if (dEn < hoy) { setError('errEntrada', 'La fecha de llegada no puede ser anterior a hoy.'); ok = false; }
-  else setError('errEntrada', '', true);
-
-  if (!dSa) { setError('errSalida', 'Seleccione la fecha de salida.'); ok = false; }
-  else if (dEn && dSa <= dEn) { setError('errSalida', 'La salida debe ser posterior a la llegada.'); ok = false; }
-  else if (dEn && Math.round((dSa - dEn) / 86400000) > 90) { setError('errSalida', 'La estadía máxima por reserva web es de 90 noches.'); ok = false; }
-  else setError('errSalida', '', true);
-  return ok;
+  const res = validarRangoFechas(en, sa);
+  setError('errEntrada', res.errEntrada, !res.errEntrada);
+  setError('errSalida', res.errSalida, !res.errSalida);
+  return res.ok;
 }
 
 function valVoucher() {
@@ -492,8 +454,12 @@ export async function confirmarReserva() {
   ];
   const fallos = checks.filter(ok => !ok).length;
   if (fallos > 0) {
-    setFormSummary(`Revise ${fallos === 1 ? 'el campo marcado en rojo' : `los ${fallos} campos marcados en rojo`} antes de confirmar su reserva.`);
-    showToast('Complete los campos marcados en rojo para continuar.', 'warn', 3200);
+    const primerErrEl = document.querySelector('#cajaFormulario .campo-error:not(:empty)');
+    const detallePrimero = primerErrEl ? primerErrEl.textContent : 'Revise los campos marcados en rojo.';
+    setFormSummary(fallos === 1
+      ? detallePrimero
+      : `Hay ${fallos} campos por corregir. Primero: ${detallePrimero}`);
+    showToast(detallePrimero, 'warn', 4200);
     document.querySelector('#cajaFormulario .input-err, #cajaFormulario .campo-error:not(:empty)')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }

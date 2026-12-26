@@ -21,6 +21,8 @@ public class ReservaValidator {
     private static final Pattern PATRON_RUC_PERU = Pattern.compile("^(10|15|17|20)\\d{9}$");
     private static final Pattern PATRON_CE = Pattern.compile("^[A-Za-z0-9]{8,12}$");
     private static final Pattern PATRON_PASAPORTE = Pattern.compile("^[A-Za-z0-9\\-]{6,15}$");
+    private static final Pattern PATRON_TEL_PERU = Pattern.compile("^(\\+?51)?9\\d{8}$");
+    private static final Pattern PATRON_TEL_INTL = Pattern.compile("^\\+[1-9]\\d{7,14}$");
     private static final Pattern PATRON_CORREO = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
     private static final Set<String> TIPOS_VALIDOS = Set.of("Simple", "Matrimonial", "Queen", "King");
 
@@ -53,6 +55,17 @@ public class ReservaValidator {
             errores.add("El Pasaporte extranjero debe tener entre 6 y 15 caracteres (letras, números o guion).");
         } else if (!PATRON_PASAPORTE.matcher(doc).matches()) {
             errores.add("El documento ingresado no es válido (DNI 8 dígitos, RUC 11, CE 8-12 o Pasaporte 6-15).");
+        }
+        if (!esVacio(r.telefono())) {
+            String telLimpio = r.telefono().trim().replaceAll("[\\s\\-()]", "");
+            boolean esExtranjero = "PASAPORTE".equals(tipoDoc) || "CE".equals(tipoDoc);
+            boolean telPeruValido = PATRON_TEL_PERU.matcher(telLimpio).matches();
+            boolean telIntlValido = PATRON_TEL_INTL.matcher(telLimpio).matches() && !telLimpio.startsWith("+51");
+            if (!telPeruValido && !telIntlValido) {
+                errores.add(esExtranjero
+                        ? "El teléfono extranjero debe iniciar con '+' y código de país (ej. +56 9 1234 5678) o ser celular de Perú de 9 dígitos empezando con 9."
+                        : "El celular peruano debe tener exactamente 9 dígitos y empezar con 9 (ej. 943 370 504).");
+            }
         }
         if (!esVacio(r.correo()) && !PATRON_CORREO.matcher(r.correo().trim()).matches()) {
             errores.add("El correo no tiene un formato válido.");

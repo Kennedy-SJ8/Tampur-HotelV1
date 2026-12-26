@@ -47,6 +47,7 @@ import {
   initAdminListeners
 } from './ui/adminDashboard.js';
 import { showToast } from './core/utils.js';
+import { validarNombre, validarCorreo } from './core/validators.js';
 
 // Exponer handlers requeridos por los atributos inline en index.html y por i18n.js
 Object.assign(window, {
@@ -185,16 +186,16 @@ function validarConsultaForm() {
   const m = (document.getElementById('cMensaje')?.value || '').trim();
   let ok = true;
 
-  if (!n) { setConsultaErr('cNombre', 'errCNombre', 'Ingrese su nombre completo.'); ok = false; }
-  else if (n.length < 3) { setConsultaErr('cNombre', 'errCNombre', 'El nombre debe tener al menos 3 caracteres.'); ok = false; }
+  const rNom = validarNombre(n, 'DNI');
+  if (!rNom.ok) { setConsultaErr('cNombre', 'errCNombre', rNom.error); ok = false; }
   else setConsultaErr('cNombre', 'errCNombre', '', true);
 
-  if (!c) { setConsultaErr('cCorreo', 'errCCorreo', 'Ingrese su correo electrónico.'); ok = false; }
-  else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c)) { setConsultaErr('cCorreo', 'errCCorreo', 'Ingrese un correo electrónico válido.'); ok = false; }
+  const rCor = validarCorreo(c);
+  if (!rCor.ok) { setConsultaErr('cCorreo', 'errCCorreo', rCor.error); ok = false; }
   else setConsultaErr('cCorreo', 'errCCorreo', '', true);
 
-  if (!m) { setConsultaErr('cMensaje', 'errCMensaje', 'Escriba brevemente su consulta.'); ok = false; }
-  else if (m.length < 5) { setConsultaErr('cMensaje', 'errCMensaje', 'El mensaje debe tener al menos 5 caracteres.'); ok = false; }
+  if (!m) { setConsultaErr('cMensaje', 'errCMensaje', 'Escriba brevemente su consulta (fechas, habitación o pregunta).'); ok = false; }
+  else if (m.length < 5) { setConsultaErr('cMensaje', 'errCMensaje', `Su mensaje es muy corto (faltan ${5 - m.length} caracteres).`); ok = false; }
   else setConsultaErr('cMensaje', 'errCMensaje', '', true);
 
   return { ok, n, c, m };
