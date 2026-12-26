@@ -767,14 +767,36 @@
   </div>
 </div>
 
-<!-- ======================= MODAL VOUCHER DE PAGO (RECEPCIÓN) ======================= -->
+<!-- ======================= MODAL VOUCHER DE PAGO (RECEPCIÓN · AMPLIABLE) ======================= -->
 <div class="modal" id="modalVoucherAdmin" onclick="if(event.target===this)cerrarModalVoucher()">
-  <div class="caja">
-    <button class="cerrar" onclick="cerrarModalVoucher()">&times;</button>
-    <span class="modal-kicker">Verificación de Pago · 920 755 995</span>
-    <h3 id="vaTitulo">Comprobante de Pago</h3>
-    <p class="sub" id="vaSub">Revise el abono recibido en Yape/Plin y confirme la reserva.</p>
+  <div class="caja caja-voucher-wide">
+    <button class="cerrar" onclick="cerrarModalVoucher()" aria-label="Cerrar">&times;</button>
+    <div class="va-header">
+      <div>
+        <span class="modal-kicker">Verificación de Pago · Yape / Plin 920 755 995</span>
+        <h3 id="vaTitulo">Comprobante de Pago</h3>
+      </div>
+      <span id="vaEstadoChip" class="estado Pendiente" style="margin-right:36px;">Pendiente</span>
+    </div>
     <div id="vaContenido"></div>
+  </div>
+</div>
+
+<!-- ======================= LIGHTBOX PANTALLA COMPLETA PARA VOUCHER ======================= -->
+<div class="voucher-lightbox" id="voucherLightbox" onclick="if(event.target===this)cerrarLightboxVoucher()">
+  <div class="vlb-toolbar">
+    <span class="vlb-title" id="vlbTitle">Comprobante ampliado</span>
+    <div class="vlb-controls">
+      <button type="button" class="vlb-btn" onclick="zoomLightbox(-0.35)">−</button>
+      <span class="vlb-zoom-lbl" id="vlbZoomLbl">100%</span>
+      <button type="button" class="vlb-btn" onclick="zoomLightbox(0.35)">+</button>
+      <button type="button" class="vlb-btn" onclick="resetLightbox()">100%</button>
+      <button type="button" class="vlb-btn" onclick="rotarLightbox()">↻ Rotar</button>
+      <button type="button" class="vlb-btn vlb-close" onclick="cerrarLightboxVoucher()">✕ Cerrar</button>
+    </div>
+  </div>
+  <div class="vlb-stage" id="vlbStage">
+    <img id="vlbImg" alt="Comprobante en pantalla completa">
   </div>
 </div>
 

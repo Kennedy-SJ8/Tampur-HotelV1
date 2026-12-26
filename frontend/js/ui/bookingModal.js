@@ -289,7 +289,7 @@ function comprimirImagenComprobante(file) {
       const img = new Image();
       img.onerror = () => reject(new Error('Archivo de imagen no válido.'));
       img.onload = () => {
-        const maxSide = 900;
+        const maxSide = 1280;
         let { width, height } = img;
         if (width > maxSide || height > maxSide) {
           const ratio = Math.min(maxSide / width, maxSide / height);
@@ -301,7 +301,7 @@ function comprimirImagenComprobante(file) {
         canvas.height = height;
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', 0.72));
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
       };
       img.src = ev.target.result;
     };

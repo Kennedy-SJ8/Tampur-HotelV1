@@ -40,6 +40,10 @@ import {
   cambiarTab,
   renderAdminPanel,
   cerrarModalVoucher,
+  cerrarLightboxVoucher,
+  zoomLightbox,
+  resetLightbox,
+  rotarLightbox,
   initAdminListeners
 } from './ui/adminDashboard.js';
 import { showToast } from './core/utils.js';
@@ -67,7 +71,11 @@ Object.assign(window, {
   salirAdmin,
   cambiarTab,
   renderAdminPanel,
-  cerrarModalVoucher
+  cerrarModalVoucher,
+  cerrarLightboxVoucher,
+  zoomLightbox,
+  resetLightbox,
+  rotarLightbox
 });
 
 // Navbar & Scroll reveal
@@ -137,7 +145,8 @@ document.getElementById('formConsulta')?.addEventListener('submit', e => {
 // Tecla Escape global
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  if (document.getElementById('modalVoucherAdmin')?.classList.contains('abierto')) cerrarModalVoucher();
+  if (document.getElementById('voucherLightbox')?.classList.contains('abierto')) cerrarLightboxVoucher();
+  else if (document.getElementById('modalVoucherAdmin')?.classList.contains('abierto')) cerrarModalVoucher();
   else if (document.getElementById('modalPaseQr')?.classList.contains('abierto')) cerrarModalPase();
   else if (document.getElementById('adminDash')?.classList.contains('abierto')) salirAdmin();
   else if (document.getElementById('adminLogin')?.classList.contains('abierto')) cerrarAdmin();

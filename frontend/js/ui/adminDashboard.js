@@ -11,6 +11,7 @@ import { mostrarPaseEnVisor } from './bookingModal.js';
 let reservasCacheAdmin = [];
 let adminFloorController = null;
 let calAnio, calMes, calCache = null, calCacheKey = '', calOpen = null, calPisoFiltro = 0;
+let vlbZoom = 1, vlbRot = 0;
 const MESES_CAL = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const DIAS_CAL = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
@@ -156,6 +157,7 @@ async function renderReservas() {
 
     const conf = rs.filter(r => r.estado === 'Confirmada');
     const pend = rs.filter(r => r.estado === 'Pendiente');
+    const canc = rs.filter(r => r.estado === 'Cancelada');
     const ingConf = conf.reduce((s, r) => s + Number(r.total || 0), 0);
     const alojados = rs.filter(r => r.estadoEstadia === 'CHECKED_IN').length;
     const checkinHoy = rs.filter(r => r.checkinHoy).length;
@@ -177,93 +179,139 @@ async function renderReservas() {
     const puedeEliminar = rolActual === 'SUPERADMIN';
 
     const filtros = `
-      <div class="filtro-bar">
-        <input type="text" id="filtroReservas" placeholder="${escapeHtml(tSafe('mon_buscar'))}" class="filtro-input">
-        <select id="filtroEstado" class="filtro-select">
-          <option value="">${escapeHtml(tSafe('mon_filtro_estado'))}</option>
-          <option value="Pendiente">${escapeHtml(tSafe('mon_filtro_pend'))}</option>
-          <option value="Confirmada">${escapeHtml(tSafe('mon_filtro_conf'))}</option>
-          <option value="Cancelada">${escapeHtml(tSafe('mon_filtro_canc'))}</option>
+      <div class="mon-toolbar-card">
+        <div class="mon-search-wrap">
+          <span class="mon-search-ico">🔍</span>
+          <input type="text" id="filtroReservas" placeholder="${escapeHtml(tSafe('mon_buscar') || 'Buscar por código, huésped, DNI o habitación...')}">
+        </div>
+        <div class="mon-pill-group" id="monEstadoPills">
+          <button type="button" class="mon-pill activo" data-est="">Todos (${rs.length})</button>
+          <button type="button" class="mon-pill" data-est="Pendiente">Pendientes (${pend.length})</button>
+          <button type="button" class="mon-pill" data-est="Confirmada">Confirmadas (${conf.length})</button>
+          <button type="button" class="mon-pill" data-est="Cancelada">Canceladas (${canc.length})</button>
+        </div>
+        <select id="filtroPago" class="filtro-select" aria-label="Filtrar por método de pago">
+          <option value="">Todos los pagos</option>
+          <option value="yape">Yape</option>
+          <option value="plin">Plin</option>
+          <option value="efectivo">Efectivo</option>
         </select>
-        ${puedeOperar ? '<button type="button" class="btn-sm btn-confirmar" id="btnIrQr" style="margin-left:auto;">📷 Ir a Escáner QR</button>' : '<span class="chip-metodo" style="margin-left:auto;">Modo consulta (Rol ' + escapeHtml(rolActual) + ')</span>'}
+        ${puedeOperar ? '<button type="button" class="btn-sm btn-confirmar" id="btnIrQr" style="margin-left:auto;">📷 Escáner QR</button>' : '<span class="chip-metodo" style="margin-left:auto;">Modo consulta (Rol ' + escapeHtml(rolActual) + ')</span>'}
       </div>`;
 
     const filas = rs.map(r => {
       const codSafe = escapeHtml(r.codigo);
-      const pagoIcon = r.metodoPago === 'yape'
-        ? `<span class="badge-pago yape">${escapeHtml(tSafe('mon_badge_yape'))}</span>`
-        : r.metodoPago === 'plin'
-          ? `<span class="badge-pago plin">${escapeHtml(tSafe('mon_badge_plin'))}</span>`
-          : `<span class="badge-pago efectivo">${escapeHtml(tSafe('mon_badge_efectivo'))}</span>`;
+      const pagoNorm = (r.metodoPago || 'efectivo').toLowerCase();
+      const esBilletera = pagoNorm === 'yape' || pagoNorm === 'plin';
+      const pagoIcon = pagoNorm === 'yape'
+        ? `<span class="badge-pago yape">${escapeHtml(tSafe('mon_badge_yape') || 'Yape')}</span>`
+        : pagoNorm === 'plin'
+          ? `<span class="badge-pago plin">${escapeHtml(tSafe('mon_badge_plin') || 'Plin')}</span>`
+          : `<span class="badge-pago efectivo">${escapeHtml(tSafe('mon_badge_efectivo') || 'Efectivo')}</span>`;
       const hoyBadge = r.checkinHoy ? `<span class="badge-hoy checkin">${escapeHtml(tSafe('mon_checkin_hoy'))}</span>`
         : r.checkoutHoy ? `<span class="badge-hoy checkout">${escapeHtml(tSafe('mon_checkout_hoy'))}</span>` : '';
       const verifBadge = r.documentoVerificado ? `<span class="badge-verif" title="Verificado con Decolecta">✓ ${escapeHtml(r.tipoDocumento || 'DNI')}</span>` : '';
+      const rowCls = `row-${(r.estado || 'pendiente').toLowerCase()}`;
+      const nochesNum = Number(r.noches || 0);
 
       return `
-      <tr>
-        <td><b>${codSafe}</b>${hoyBadge}</td>
-        <td>${escapeHtml(r.nombre)}<br><small style="color:var(--text-muted)">${escapeHtml(r.tipoDocumento || 'DNI')}: ${escapeHtml(r.dni)}</small> ${verifBadge}</td>
-        <td>${escapeHtml(r.tipoHabitacion)}</td>
+      <tr class="${escapeHtml(rowCls)}" data-estado="${escapeHtml(r.estado || '')}" data-pago="${escapeHtml(pagoNorm)}">
+        <td>
+          <div class="res-cell-stack">
+            <div class="res-code-row"><b>${codSafe}</b>${hoyBadge}</div>
+            <span class="res-sub">${escapeHtml(r.tipoHabitacion)}</span>
+          </div>
+        </td>
+        <td>
+          <div class="res-cell-stack">
+            <b>${escapeHtml(r.nombre)}</b>
+            <span class="res-sub">${escapeHtml(r.tipoDocumento || 'DNI')}: ${escapeHtml(r.dni)} ${verifBadge}</span>
+          </div>
+        </td>
         <td style="white-space:nowrap">
           ${puedeOperar
-            ? `<input id="hab_${codSafe}" value="${escapeHtml(r.numeroHabitacion || '')}" placeholder="Ej: 204" class="input-hab"><button class="btn-sm btn-confirmar" data-asignar-hab="${codSafe}">OK</button>`
-            : `<b>${escapeHtml(r.numeroHabitacion || '—')}</b>`}
+            ? `<div class="res-hab-inline"><input id="hab_${codSafe}" value="${escapeHtml(r.numeroHabitacion || '')}" placeholder="Ej: 204" class="input-hab"><button class="btn-sm btn-confirmar" data-asignar-hab="${codSafe}">OK</button></div>`
+            : `<b>${escapeHtml(r.numeroHabitacion || 'Sin asignar')}</b>`}
         </td>
-        <td>${escapeHtml(r.fechaEntrada)} → ${escapeHtml(r.fechaSalida)}</td>
-        <td>${Number(r.noches || 0)}</td>
-        <td>S/ ${Number(r.total || 0).toLocaleString('en-US')}</td>
-        <td>${pagoIcon}</td>
-        <td><span class="estado ${escapeHtml(r.estado)}">${escapeHtml(r.estado)}</span></td>
         <td>
-          ${badgeEstadoEstadia(r.estadoEstadia)}
-          ${r.checkinRealEn ? `<div class="estadia-ts">In: ${escapeHtml(formatearFechaHora(r.checkinRealEn))}</div>` : ''}
-          ${r.checkoutRealEn ? `<div class="estadia-ts">Out: ${escapeHtml(formatearFechaHora(r.checkoutRealEn))}</div>` : ''}
+          <div class="res-cell-stack">
+            <span style="white-space:nowrap">${escapeHtml(r.fechaEntrada)} → ${escapeHtml(r.fechaSalida)}</span>
+            <span class="res-sub">${nochesNum} ${nochesNum === 1 ? 'noche' : 'noches'}</span>
+          </div>
         </td>
-        <td style="white-space:nowrap">
-          <button class="btn-sm btn-qr-ver" data-ver-qr="${codSafe}">QR</button>
-          ${(r.metodoPago === 'yape' || r.metodoPago === 'plin') ? `<button class="btn-sm btn-voucher-ver" data-ver-voucher="${codSafe}" title="Ver comprobante Yape/Plin">🧾 Voucher</button> ` : ''}
-          ${puedeOperar && r.estado !== 'Confirmada' ? `<button class="btn-sm btn-confirmar" data-estado-cod="${codSafe}" data-estado-val="Confirmada">${escapeHtml(tSafe('mon_confirmar'))}</button> ` : ''}
-          ${puedeOperar && r.estado !== 'Cancelada' ? `<button class="btn-sm btn-cancelar" data-estado-cod="${codSafe}" data-estado-val="Cancelada">${escapeHtml(tSafe('mon_cancelar'))}</button> ` : ''}
-          ${puedeEliminar ? `<button class="btn-sm btn-eliminar" data-del-cod="${codSafe}">${escapeHtml(tSafe('mon_eliminar'))}</button>` : ''}
+        <td>
+          <div class="res-cell-stack">
+            <b>S/ ${Number(r.total || 0).toLocaleString('en-US')}</b>
+            <div>${pagoIcon}</div>
+          </div>
+        </td>
+        <td>
+          <div class="res-cell-stack">
+            <div><span class="estado ${escapeHtml(r.estado)}">${escapeHtml(r.estado)}</span></div>
+            <div>${badgeEstadoEstadia(r.estadoEstadia)}</div>
+            ${r.checkinRealEn ? `<div class="estadia-ts">In: ${escapeHtml(formatearFechaHora(r.checkinRealEn))}</div>` : ''}
+            ${r.checkoutRealEn ? `<div class="estadia-ts">Out: ${escapeHtml(formatearFechaHora(r.checkoutRealEn))}</div>` : ''}
+          </div>
+        </td>
+        <td>
+          <div class="res-actions-grid">
+            ${esBilletera ? `<button class="btn-sm btn-voucher-ver" data-ver-voucher="${codSafe}" title="Ver y ampliar comprobante Yape/Plin">🧾 Ver Voucher</button>` : ''}
+            <button class="btn-sm btn-qr-ver" data-ver-qr="${codSafe}">QR</button>
+            ${puedeOperar && r.estado !== 'Confirmada' ? `<button class="btn-sm btn-confirmar" data-estado-cod="${codSafe}" data-estado-val="Confirmada">${escapeHtml(tSafe('mon_confirmar'))}</button>` : ''}
+            ${puedeOperar && r.estado !== 'Cancelada' ? `<button class="btn-sm btn-cancelar" data-estado-cod="${codSafe}" data-estado-val="Cancelada">${escapeHtml(tSafe('mon_cancelar'))}</button>` : ''}
+            ${puedeEliminar ? `<button class="btn-sm btn-eliminar" data-del-cod="${codSafe}">${escapeHtml(tSafe('mon_eliminar'))}</button>` : ''}
+          </div>
         </td>
       </tr>`;
     }).join('');
 
     cont.innerHTML = kpis + filtros + `
+      <div class="res-sub" id="monCountLabel" style="margin:0 0 8px 4px;">Mostrando ${rs.length} de ${rs.length} reservas</div>
       <div class="tabla-wrap">
         <table class="tabla" id="tablaReservas">
           <thead>
             <tr>
-              <th>${escapeHtml(tSafe('mon_th_codigo'))}</th>
-              <th>${escapeHtml(tSafe('mon_th_huesped'))}</th>
-              <th>${escapeHtml(tSafe('mon_th_tipo'))}</th>
-              <th>${escapeHtml(tSafe('mon_th_hab'))}</th>
-              <th>${escapeHtml(tSafe('mon_th_fechas'))}</th>
-              <th>${escapeHtml(tSafe('mon_th_noches'))}</th>
-              <th>${escapeHtml(tSafe('mon_th_total'))}</th>
-              <th>${escapeHtml(tSafe('mon_th_pago'))}</th>
-              <th>${escapeHtml(tSafe('mon_th_estado'))}</th>
-              <th>${escapeHtml(tSafe('mon_th_estadia'))}</th>
-              <th>${escapeHtml(tSafe('mon_th_acciones'))}</th>
+              <th>${escapeHtml(tSafe('mon_th_codigo') || 'Reserva')}</th>
+              <th>${escapeHtml(tSafe('mon_th_huesped') || 'Huésped')}</th>
+              <th>${escapeHtml(tSafe('mon_th_hab') || 'Habitación')}</th>
+              <th>${escapeHtml(tSafe('mon_th_fechas') || 'Estadía')}</th>
+              <th>${escapeHtml(tSafe('mon_th_total') || 'Total / Pago')}</th>
+              <th>${escapeHtml(tSafe('mon_th_estado') || 'Estado & QR')}</th>
+              <th>${escapeHtml(tSafe('mon_th_acciones') || 'Acciones')}</th>
             </tr>
           </thead>
           <tbody>${filas}</tbody>
         </table>
       </div>`;
 
-    document.getElementById('btnIrQr')?.addEventListener('click', () => cambiarTab('qr'));
+    let estadoActivo = '';
     const filtrar = () => {
-      const q = (document.getElementById('filtroReservas')?.value || '').toLowerCase();
-      const st = document.getElementById('filtroEstado')?.value || '';
+      const q = (document.getElementById('filtroReservas')?.value || '').trim().toLowerCase();
+      const pago = document.getElementById('filtroPago')?.value || '';
+      let visibles = 0;
       document.querySelectorAll('#tablaReservas tbody tr').forEach(tr => {
         const matchQ = !q || tr.textContent.toLowerCase().includes(q);
-        const matchS = !st || tr.querySelector('.estado')?.textContent === st;
-        tr.style.display = matchQ && matchS ? '' : 'none';
+        const matchS = !estadoActivo || tr.dataset.estado === estadoActivo;
+        const matchP = !pago || tr.dataset.pago === pago;
+        const show = matchQ && matchS && matchP;
+        tr.style.display = show ? '' : 'none';
+        if (show) visibles++;
       });
+      const lbl = document.getElementById('monCountLabel');
+      if (lbl) lbl.textContent = `Mostrando ${visibles} de ${rs.length} reservas`;
     };
+
+    document.getElementById('btnIrQr')?.addEventListener('click', () => cambiarTab('qr'));
     let deb;
-    document.getElementById('filtroReservas')?.addEventListener('input', () => { clearTimeout(deb); deb = setTimeout(filtrar, 180); });
-    document.getElementById('filtroEstado')?.addEventListener('change', filtrar);
+    document.getElementById('filtroReservas')?.addEventListener('input', () => { clearTimeout(deb); deb = setTimeout(filtrar, 150); });
+    document.getElementById('filtroPago')?.addEventListener('change', filtrar);
+    document.querySelectorAll('#monEstadoPills .mon-pill').forEach(pill => {
+      pill.addEventListener('click', () => {
+        estadoActivo = pill.dataset.est || '';
+        document.querySelectorAll('#monEstadoPills .mon-pill').forEach(p => p.classList.toggle('activo', p === pill));
+        filtrar();
+      });
+    });
 
     cont.querySelectorAll('[data-ver-qr]').forEach(b => b.addEventListener('click', () => {
       const r = reservasCacheAdmin.find(x => x.codigo === b.dataset.verQr);
@@ -280,50 +328,198 @@ async function renderReservas() {
 }
 
 export function cerrarModalVoucher() {
+  cerrarLightboxVoucher();
   document.getElementById('modalVoucherAdmin')?.classList.remove('abierto');
+}
+
+function aplicarTransformLightbox() {
+  const img = document.getElementById('vlbImg');
+  const lbl = document.getElementById('vlbZoomLbl');
+  if (lbl) lbl.textContent = `${Math.round(vlbZoom * 100)}%`;
+  if (!img) return;
+  const natW = img.naturalWidth || 640;
+  const baseW = Math.min(window.innerWidth * 0.88, Math.max(natW, 540));
+  img.style.maxWidth = 'none';
+  img.style.width = `${Math.round(baseW * vlbZoom)}px`;
+  img.style.transform = vlbRot ? `rotate(${vlbRot}deg)` : '';
+  img.style.margin = vlbRot % 180 !== 0 ? '90px auto' : '0 auto';
+  img.style.cursor = vlbZoom > 1.2 ? 'zoom-out' : 'zoom-in';
+}
+
+export function abrirLightboxVoucher(src, titulo) {
+  const lb = document.getElementById('voucherLightbox');
+  const img = document.getElementById('vlbImg');
+  const tit = document.getElementById('vlbTitle');
+  if (!lb || !img || !src) return;
+  vlbZoom = 1;
+  vlbRot = 0;
+  if (tit) tit.textContent = titulo || 'Comprobante ampliado';
+  img.onload = () => aplicarTransformLightbox();
+  img.src = src;
+  aplicarTransformLightbox();
+  lb.classList.add('abierto');
+}
+
+export function cerrarLightboxVoucher() {
+  document.getElementById('voucherLightbox')?.classList.remove('abierto');
+}
+
+export function zoomLightbox(delta) {
+  vlbZoom = Math.min(3.5, Math.max(0.5, Number((vlbZoom + delta).toFixed(2))));
+  aplicarTransformLightbox();
+}
+
+export function resetLightbox() {
+  vlbZoom = 1;
+  vlbRot = 0;
+  aplicarTransformLightbox();
+}
+
+export function rotarLightbox() {
+  vlbRot = (vlbRot + 90) % 360;
+  aplicarTransformLightbox();
 }
 
 async function abrirModalVoucherAdmin(codigo) {
   const m = document.getElementById('modalVoucherAdmin');
   const cont = document.getElementById('vaContenido');
   const tit = document.getElementById('vaTitulo');
+  const chip = document.getElementById('vaEstadoChip');
   if (!m || !cont) return;
   if (tit) tit.textContent = `Comprobante · ${codigo}`;
+  if (chip) { chip.textContent = 'Cargando...'; chip.className = 'estado Pendiente'; }
   cont.innerHTML = '<div class="qr-alert info">Cargando comprobante desde Supabase...</div>';
   m.classList.add('abierto');
 
   const rol = getRolActual();
   const puedeVerificar = rol === 'SUPERADMIN' || rol === 'RECEPCION';
+  const resInfo = reservasCacheAdmin.find(x => x.codigo === codigo);
 
   try {
     const res = await fetchAdmin(API_RESERVAS + '/api/pagos/reserva/' + encodeURIComponent(codigo));
     if (!res.ok) {
+      if (chip) { chip.textContent = 'Sin voucher'; chip.className = 'estado Pendiente'; }
       cont.innerHTML = '<div class="qr-alert warn">No se encontró un comprobante registrado para esta reserva todavía.</div>';
       return;
     }
     const p = await res.json();
     const aprobado = p.estado === 'APROBADO' || p.estado === 'APROBADO_AUTO';
-    const imgHtml = p.voucherImagen
-      ? `<div class="voucher-img-frame"><img src="${escapeHtml(p.voucherImagen)}" alt="Comprobante de pago" class="voucher-admin-img"></div>`
-      : '<div class="qr-alert warn">El cliente no adjuntó foto de comprobante. Verifique directamente el abono en Yape/Plin (920 755 995).</div>';
+    const rechazado = p.estado === 'RECHAZADO';
+    if (chip) {
+      chip.textContent = aprobado ? 'Aprobado' : rechazado ? 'Rechazado' : 'Pendiente';
+      chip.className = 'estado ' + (aprobado ? 'Confirmada' : rechazado ? 'Cancelada' : 'Pendiente');
+    }
+
+    const metodoUpper = (p.metodo || 'YAPE').toUpperCase();
+    const montoFmt = Number(p.monto || 0).toFixed(2);
+    const visorHtml = p.voucherImagen
+      ? `
+      <div class="va-viewer-card">
+        <div class="va-viewer-bar">
+          <div class="va-zoom-group">
+            <button type="button" class="va-tool-btn" id="vaBtnZoomOut" title="Alejar">−</button>
+            <span class="va-zoom-val" id="vaZoomLbl">100%</span>
+            <button type="button" class="va-tool-btn" id="vaBtnZoomIn" title="Acercar">+</button>
+            <button type="button" class="va-tool-btn" id="vaBtnZoomReset" title="Restablecer">100%</button>
+            <button type="button" class="va-tool-btn" id="vaBtnRotar" title="Rotar 90°">↻ Rotar</button>
+          </div>
+          <div class="va-zoom-group">
+            <button type="button" class="va-tool-btn primary" id="vaBtnFullscreen">⛶ Ampliar</button>
+            <a class="va-tool-btn" href="${escapeHtml(p.voucherImagen)}" download="voucher-${escapeHtml(codigo)}.jpg" style="text-decoration:none;">⬇ Guardar</a>
+          </div>
+        </div>
+        <div class="va-canvas-wrap" id="vaCanvasWrap">
+          <img id="vaZoomImg" src="${escapeHtml(p.voucherImagen)}" alt="Comprobante de pago">
+        </div>
+        <div class="va-viewer-hint">Haz clic en la captura o en <b>⛶ Ampliar</b> para verla en pantalla completa · Usa <b>+ / −</b> para leer el monto y N° de operación.</div>
+      </div>`
+      : `
+      <div class="va-viewer-card" style="padding:28px;color:#cbd5e1;text-align:center;justify-content:center;min-height:260px;">
+        <div style="font-size:2rem;margin-bottom:8px;">🧾</div>
+        <b style="color:#fff;margin-bottom:6px;">Sin captura adjunta</b>
+        <p style="font-size:.84rem;color:#94a3b8;max-width:340px;margin:0 auto;">El huésped reportó pago por ${escapeHtml(metodoUpper)} sin subir imagen. Verifique el abono exacto de S/ ${montoFmt} directamente en su app (920 755 995).</p>
+      </div>`;
+
+    const habTexto = resInfo
+      ? `${resInfo.tipoHabitacion || ''}${resInfo.numeroHabitacion ? ' · #' + resInfo.numeroHabitacion : ''}`
+      : '—';
 
     cont.innerHTML = `
-      <div class="pase-detalles-grid" style="margin-bottom:14px;">
-        <div><span>Método</span><b>${escapeHtml((p.metodo || '').toUpperCase())} · 920 755 995</b></div>
-        <div><span>Monto Exacto</span><b style="color:var(--cobre);">S/ ${Number(p.monto || 0).toFixed(2)}</b></div>
-        <div><span>Estado Pago</span><b>${escapeHtml(p.estado)}</b></div>
-        <div><span>N° Operación</span><b>${escapeHtml(p.numeroOperacion || 'No indicado')}</b></div>
-        <div><span>Voucher</span><b>${escapeHtml(p.voucher || '—')}</b></div>
-        <div><span>Reportado</span><b>${escapeHtml(formatearFechaHora(p.creadoEn))}</b></div>
+      <div class="va-split">
+        ${visorHtml}
+        <div class="va-info-col">
+          <div class="va-amount-banner">
+            <span>Monto exacto a verificar</span>
+            <b>S/ ${montoFmt}</b>
+            <small>${escapeHtml(metodoUpper)} · Destino: 920 755 995</small>
+          </div>
+          <div class="pase-detalles-grid">
+            <div><span>Huésped</span><b>${escapeHtml(resInfo?.nombre || '—')}</b></div>
+            <div><span>Documento</span><b>${resInfo ? escapeHtml((resInfo.tipoDocumento || 'DNI') + ': ' + (resInfo.dni || '—')) : '—'}</b></div>
+            <div><span>Habitación</span><b>${escapeHtml(habTexto)}</b></div>
+            <div><span>Fechas</span><b>${resInfo ? escapeHtml(resInfo.fechaEntrada + ' → ' + resInfo.fechaSalida) : '—'}</b></div>
+            <div><span>N° Operación</span><b>${escapeHtml(p.numeroOperacion || 'No indicado')}</b></div>
+            <div><span>Voucher</span><b>${escapeHtml(p.voucher || '—')}</b></div>
+            <div><span>Estado Pago</span><b>${escapeHtml(p.estado)}</b></div>
+            <div><span>Reportado</span><b>${escapeHtml(formatearFechaHora(p.creadoEn))}</b></div>
+          </div>
+          <div class="va-checklist">
+            <b>Verificación rápida antes de aprobar:</b>
+            <span>1. El monto recibido coincide con <b>S/ ${montoFmt}</b>.</span>
+            <span>2. El abono ingresó al número <b>920 755 995</b> (${escapeHtml(metodoUpper)}).</span>
+            <span>3. Fecha, hora y N° de operación son válidos y recientes.</span>
+          </div>
+          ${p.verificadoPor ? `<p class="panel-hint" style="margin:0;">Verificado por <b>${escapeHtml(p.verificadoPor)}</b> (${escapeHtml(formatearFechaHora(p.verificadoEn))})</p>` : ''}
+          ${puedeVerificar && !aprobado ? `
+            <div class="voucher-actions-bar" style="margin-top:4px;">
+              <button type="button" class="btn btn-primario" id="btnAprobarVoucher">✓ Aprobar Pago y Confirmar</button>
+              <button type="button" class="btn-sm btn-cancelar" id="btnRechazarVoucher" style="padding:12px 18px;">✕ Rechazar</button>
+            </div>` : ''}
+        </div>
       </div>
-      ${imgHtml}
-      ${p.verificadoPor ? `<p class="panel-hint">Verificado por <b>${escapeHtml(p.verificadoPor)}</b> (${escapeHtml(formatearFechaHora(p.verificadoEn))})</p>` : ''}
-      ${puedeVerificar && !aprobado ? `
-        <div class="voucher-actions-bar">
-          <button type="button" class="btn btn-primario" id="btnAprobarVoucher">✓ Aprobar Pago y Confirmar Reserva</button>
-          <button type="button" class="btn-sm btn-cancelar" id="btnRechazarVoucher" style="padding:12px 18px;">✕ Rechazar</button>
-        </div>` : ''}
     `;
+
+    // Controles interactivos de zoom y rotación dentro del modal
+    if (p.voucherImagen) {
+      let vaZoom = 1;
+      let vaRot = 0;
+      const imgEl = document.getElementById('vaZoomImg');
+      const lblEl = document.getElementById('vaZoomLbl');
+      const aplicarInlineZoom = () => {
+        if (lblEl) lblEl.textContent = `${Math.round(vaZoom * 100)}%`;
+        if (!imgEl) return;
+        if (vaZoom <= 1) {
+          imgEl.style.maxWidth = '100%';
+          imgEl.style.width = vaZoom < 1 ? `${Math.round(vaZoom * 100)}%` : 'auto';
+        } else {
+          imgEl.style.maxWidth = 'none';
+          imgEl.style.width = `${Math.round(vaZoom * 100)}%`;
+        }
+        imgEl.style.transform = vaRot ? `rotate(${vaRot}deg)` : '';
+        imgEl.style.margin = vaRot % 180 !== 0 ? '60px auto' : '0 auto';
+      };
+
+      document.getElementById('vaBtnZoomIn')?.addEventListener('click', () => {
+        vaZoom = Math.min(3, Number((vaZoom + 0.35).toFixed(2)));
+        aplicarInlineZoom();
+      });
+      document.getElementById('vaBtnZoomOut')?.addEventListener('click', () => {
+        vaZoom = Math.max(0.65, Number((vaZoom - 0.35).toFixed(2)));
+        aplicarInlineZoom();
+      });
+      document.getElementById('vaBtnZoomReset')?.addEventListener('click', () => {
+        vaZoom = 1;
+        vaRot = 0;
+        aplicarInlineZoom();
+      });
+      document.getElementById('vaBtnRotar')?.addEventListener('click', () => {
+        vaRot = (vaRot + 90) % 360;
+        aplicarInlineZoom();
+      });
+      const abrirFull = () => abrirLightboxVoucher(p.voucherImagen, `Comprobante ${codigo} · S/ ${montoFmt} (${metodoUpper})`);
+      document.getElementById('vaBtnFullscreen')?.addEventListener('click', abrirFull);
+      imgEl?.addEventListener('click', abrirFull);
+    }
 
     document.getElementById('btnAprobarVoucher')?.addEventListener('click', () => verificarVoucherBackend(p.id, true));
     document.getElementById('btnRechazarVoucher')?.addEventListener('click', () => verificarVoucherBackend(p.id, false));
@@ -816,5 +1012,12 @@ export function initAdminListeners() {
   });
   ['aUsuario', 'aClave'].forEach(id => {
     document.getElementById(id)?.addEventListener('keydown', e => { if (e.key === 'Enter') loginAdmin(); });
+  });
+  document.getElementById('vlbStage')?.addEventListener('click', e => {
+    if (e.target && e.target.id === 'vlbStage') cerrarLightboxVoucher();
+  });
+  document.getElementById('vlbImg')?.addEventListener('click', () => {
+    vlbZoom = vlbZoom > 1.2 ? 1 : 1.8;
+    aplicarTransformLightbox();
   });
 }
