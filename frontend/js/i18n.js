@@ -26,8 +26,8 @@ const traducciones = {
     lbl_moneda: 'Mostrar precios en',
     btn_buscar: 'Buscar',
     // Franja
-    franja_comision: 'Comisión de terceros', franja_checkin: 'Check-in 1:00 p.m.',
-    franja_checkout: 'Check-out 12:00 p.m.', franja_tipos: 'Simple · Matrimonial · Queen · King',
+    franja_comision: 'Comisión de terceros', franja_checkin: 'Recepción 24h',
+    franja_checkout: 'Check-in y Check-out con QR', franja_tipos: 'Simple · Matrimonial · Queen · King',
     franja_altura: 'msnm de altura', franja_pago: 'Efectivo en recepción',
     // Habitaciones
     sec_alojamiento: 'Alojamiento', sec_habitaciones_titulo: 'Nuestras habitaciones',
@@ -57,7 +57,7 @@ const traducciones = {
     sec_ubicacion_kicker: 'Encuéntrenos', sec_ubicacion_titulo: 'Ubicación y contacto',
     sec_ubicacion_lead: 'Magnolias 197, San Mateo, Huarochirí, Lima — a 3,200 msnm.',
     dato_direccion: 'Dirección', dato_telefono: 'Teléfono / WhatsApp',
-    dato_horarios: 'Horarios', dato_pago: 'Medios de pago',
+    dato_horarios: 'Atención', dato_pago: 'Medios de pago',
     form_consulta: 'Envíe su consulta', form_nombre: 'Nombre', form_correo: 'Correo',
     form_mensaje: 'Mensaje', form_placeholder: 'Quisiera información sobre...', form_enviar: 'Enviar consulta',
     // Footer
@@ -157,8 +157,8 @@ const traducciones = {
     lbl_moneda: 'Show prices in',
     btn_buscar: 'Search',
     // Franja
-    franja_comision: 'Third-party commission', franja_checkin: 'Check-in 1:00 p.m.',
-    franja_checkout: 'Check-out 12:00 p.m.', franja_tipos: 'Single · Matrimonial · Queen · King',
+    franja_comision: 'Third-party commission', franja_checkin: '24/7 Front Desk',
+    franja_checkout: 'QR Check-in & Check-out', franja_tipos: 'Single · Matrimonial · Queen · King',
     franja_altura: 'm.a.s.l.', franja_pago: 'Cash at reception',
     // Habitaciones
     sec_alojamiento: 'Accommodation', sec_habitaciones_titulo: 'Our rooms',
@@ -188,7 +188,7 @@ const traducciones = {
     sec_ubicacion_kicker: 'Find us', sec_ubicacion_titulo: 'Location & contact',
     sec_ubicacion_lead: 'Magnolias 197, San Mateo, Huarochirí, Lima — 3,200 m.a.s.l.',
     dato_direccion: 'Address', dato_telefono: 'Phone / WhatsApp',
-    dato_horarios: 'Hours', dato_pago: 'Payment methods',
+    dato_horarios: 'Service', dato_pago: 'Payment methods',
     form_consulta: 'Send your inquiry', form_nombre: 'Name', form_correo: 'Email',
     form_mensaje: 'Message', form_placeholder: 'I would like information about...', form_enviar: 'Send inquiry',
     // Footer

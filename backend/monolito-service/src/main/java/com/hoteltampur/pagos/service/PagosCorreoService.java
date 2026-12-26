@@ -133,7 +133,7 @@ public class PagosCorreoService implements NotificacionPagoPort {
                           <tr><td style="padding:8px;border-bottom:1px solid #eee;color:#6b756f">Método</td><td style="padding:8px;border-bottom:1px solid #eee">%s</td></tr>
                           <tr><td style="padding:8px;color:#6b756f">Monto</td><td style="padding:8px"><b>S/ %.2f</b></td></tr>
                         </table>
-                        <p style="font-size:13px;color:#6b756f;margin-top:16px">Check-in: 1:00 p.m. · Check-out: 12:00 p.m.<br>WhatsApp recepción: 943 370 504</p>
+                        <p style="font-size:13px;color:#6b756f;margin-top:16px">Recepción 24 horas · Presenta tu Pase Digital QR al llegar.<br>WhatsApp recepción: 943 370 504</p>
                       </div>
                     </div>
                   </body>

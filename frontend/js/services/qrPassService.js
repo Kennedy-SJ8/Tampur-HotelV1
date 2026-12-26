@@ -81,7 +81,7 @@ export function descargarPaseQrPng(pase) {
 
   ctx.fillStyle = '#092c20';
   ctx.font = 'bold 18px sans-serif';
-  ctx.fillText('Check-in: 1:00 p.m.  ·  Check-out: 12:00 p.m.  ·  WhatsApp: 943 370 504', 360, 910);
+  ctx.fillText('Recepción 24h  ·  Magnolias 197, San Mateo  ·  WhatsApp: 943 370 504', 360, 910);
 
   const link = document.createElement('a');
   link.download = `PaseQR-HotelTampur-${pase.codigo || 'reserva'}.png`;

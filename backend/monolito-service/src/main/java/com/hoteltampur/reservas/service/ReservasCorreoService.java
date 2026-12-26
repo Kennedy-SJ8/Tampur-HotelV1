@@ -110,8 +110,8 @@ public class ReservasCorreoService implements NotificacionReservaPort {
                         </div>
                         <table style="width:100%%;border-collapse:collapse;font-size:14px">
                           <tr><td style="padding:8px;border-bottom:1px solid #eee;color:#6b756f">Habitación</td><td style="padding:8px;border-bottom:1px solid #eee">%s %s</td></tr>
-                          <tr><td style="padding:8px;border-bottom:1px solid #eee;color:#6b756f">Check-in</td><td style="padding:8px;border-bottom:1px solid #eee">%s (1:00 p.m.)</td></tr>
-                          <tr><td style="padding:8px;border-bottom:1px solid #eee;color:#6b756f">Check-out</td><td style="padding:8px;border-bottom:1px solid #eee">%s (12:00 p.m.)</td></tr>
+                          <tr><td style="padding:8px;border-bottom:1px solid #eee;color:#6b756f">Llegada</td><td style="padding:8px;border-bottom:1px solid #eee">%s</td></tr>
+                          <tr><td style="padding:8px;border-bottom:1px solid #eee;color:#6b756f">Salida</td><td style="padding:8px;border-bottom:1px solid #eee">%s</td></tr>
                           <tr><td style="padding:8px;border-bottom:1px solid #eee;color:#6b756f">Noches</td><td style="padding:8px;border-bottom:1px solid #eee">%d</td></tr>
                           <tr><td style="padding:8px;color:#6b756f">Total</td><td style="padding:8px"><b>S/ %.2f</b></td></tr>
                         </table>
