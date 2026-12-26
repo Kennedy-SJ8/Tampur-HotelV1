@@ -213,6 +213,10 @@ function aplicarRbacSidebar() {
   const permitidas = permitidasPorRol[rol] || permitidasPorRol.RECEPCION;
   document.querySelectorAll('.admin-shell aside button[data-tab]').forEach(btn => {
     btn.style.display = permitidas.includes(btn.dataset.tab) ? 'flex' : 'none';
+    if (btn.dataset.tab === 'seguridad') {
+      const sp = btn.querySelector('span');
+      if (sp) sp.textContent = rol === 'SUPERADMIN' ? 'Seguridad & Usuarios' : 'Mi Cuenta';
+    }
   });
   return permitidas[0] || 'qr';
 }
@@ -535,18 +539,21 @@ async function abrirModalVoucherAdmin(codigo, modoCancelar = false) {
       return;
     }
     const p = await res.json();
-    const aprobado = p.estado === 'APROBADO' || p.estado === 'APROBADO_AUTO';
-    const rechazado = p.estado === 'RECHAZADO';
+    const resCancelada = Boolean(resInfo && String(resInfo.estado || '').toLowerCase() === 'cancelada');
+    const rechazado = p.estado === 'RECHAZADO' || resCancelada;
+    const aprobado = !rechazado && (p.estado === 'APROBADO' || p.estado === 'APROBADO_AUTO');
     if (chip) {
-      chip.textContent = aprobado ? 'Aprobado' : rechazado ? 'Rechazado' : 'Pendiente';
+      chip.textContent = aprobado ? 'Aprobado' : rechazado ? 'Cancelada' : 'Pendiente';
       chip.className = 'estado ' + (aprobado ? 'Confirmada' : rechazado ? 'Cancelada' : 'Pendiente');
     }
 
     const metodoUpper = (p.metodo || 'YAPE').toUpperCase();
     const montoFmt = Number(p.monto || 0).toFixed(2);
-    const avisoCancelar = modoCancelar
-      ? '<div class="qr-alert warn" style="margin-bottom:14px;"><b>Verificación obligatoria:</b> Revise el comprobante adjunto antes de rechazar el pago y cancelar la reserva.</div>'
-      : '';
+    const avisoCancelar = rechazado
+      ? '<div class="qr-alert err" style="margin-bottom:14px;"><b>Reserva cancelada · Pago rechazado.</b> Este comprobante queda solo como registro histórico.</div>'
+      : (modoCancelar
+        ? '<div class="qr-alert warn" style="margin-bottom:14px;"><b>Verificación obligatoria:</b> Revise el comprobante adjunto antes de rechazar el pago y cancelar la reserva.</div>'
+        : '');
     const visorHtml = p.voucherImagen
       ? `
       <div class="va-viewer-card">
@@ -596,15 +603,16 @@ async function abrirModalVoucherAdmin(codigo, modoCancelar = false) {
             <div><span>Fechas</span><b>${resInfo ? escapeHtml(resInfo.fechaEntrada + ' → ' + resInfo.fechaSalida) : '—'}</b></div>
             <div><span>N° Operación</span><b>${escapeHtml(p.numeroOperacion || 'No indicado')}</b></div>
             <div><span>Voucher</span><b>${escapeHtml(p.voucher || '—')}</b></div>
-            <div><span>Estado Pago</span><b>${escapeHtml(p.estado)}</b></div>
+            <div><span>Estado Pago</span><b>${escapeHtml(rechazado ? 'RECHAZADO' : p.estado)}</b></div>
             <div><span>Reportado</span><b>${escapeHtml(formatearFechaHora(p.creadoEn))}</b></div>
           </div>
+          ${!rechazado ? `
           <div class="va-checklist">
             <b>Verificación rápida antes de aprobar:</b>
             <span>1. El monto recibido coincide con <b>S/ ${montoFmt}</b>.</span>
             <span>2. El abono ingresó al número <b>920 755 995</b> (${escapeHtml(metodoUpper)}).</span>
             <span>3. Fecha, hora y N° de operación son válidos y recientes.</span>
-          </div>
+          </div>` : ''}
           ${p.verificadoPor ? `<p class="panel-hint" style="margin:0;">Verificado por <b>${escapeHtml(p.verificadoPor)}</b> (${escapeHtml(formatearFechaHora(p.verificadoEn))})</p>` : ''}
           ${puedeVerificar && !rechazado ? `
             <div class="voucher-actions-bar" style="margin-top:4px;">

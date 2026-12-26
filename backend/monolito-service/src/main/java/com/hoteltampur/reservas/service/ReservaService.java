@@ -156,6 +156,14 @@ public class ReservaService {
             if ("Cancelada".equals(nuevoEstado)) {
                 actual.setEstadoEstadia("CANCELADA");
                 disponibilidadService.liberarFechasDeReserva(actual.getCodigo());
+                pagoRepo.findTopByCodigoReservaIgnoreCaseOrderByCreadoEnDesc(actual.getCodigo()).ifPresent(p -> {
+                    if (!"RECHAZADO".equalsIgnoreCase(p.getEstado())) {
+                        p.setEstado("RECHAZADO");
+                        p.setVerificadoPor("CANCELACION_RESERVA");
+                        p.setVerificadoEn(LocalDateTime.now(clock));
+                        pagoRepo.save(p);
+                    }
+                });
             } else {
                 if ("CANCELADA".equalsIgnoreCase(actual.getEstadoEstadia())
                         || "RECHAZADA".equalsIgnoreCase(actual.getEstadoEstadia())) {

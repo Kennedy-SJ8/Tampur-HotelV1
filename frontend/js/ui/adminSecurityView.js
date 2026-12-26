@@ -109,11 +109,17 @@ async function descargarReservasCsvSeguro() {
 export async function renderSeguridadAdmin() {
   const perfil = getAdminProfile() || { usuario: 'admin', nombre: 'Administrador', rol: 'SUPERADMIN' };
   const esSuper = perfil.rol === 'SUPERADMIN';
-  document.getElementById('dashTitulo').textContent = 'Usuarios, Roles y Seguridad';
+  document.getElementById('dashTitulo').textContent = esSuper ? 'Usuarios, Roles y Seguridad' : 'Mi Cuenta y Seguridad';
   const cont = document.getElementById('dashContenido');
 
+  const resumenMiRol = {
+    RECEPCION: 'Acceso asignado: Escáner Check-in / Check-out QR, Monitoreo de reservas, Calendario, Plano de habitaciones y Supervisión de limpieza.',
+    CAJA: 'Acceso asignado: Panel General del Hotel, Caja e ingresos, consulta de reservas y exportación de reportes Excel / CSV.',
+    HOUSEKEEPING: 'Acceso asignado: Limpieza del día y actualización de estado en el Plano de habitaciones.'
+  };
+
   cont.innerHTML = `
-    <div class="exec-grid">
+    <div class="${esSuper ? 'exec-grid' : ''}" style="${esSuper ? '' : 'max-width:560px;margin:0 auto;'}">
       <div class="qr-panel-card">
         <div class="qr-panel-head">
           <div>
@@ -121,6 +127,7 @@ export async function renderSeguridadAdmin() {
             <p class="qr-sub">Usuario: <b>${escapeHtml(perfil.usuario)}</b> · Perfil: <span class="badge-estadia in">${escapeHtml(perfil.rol)}</span></p>
           </div>
         </div>
+        ${!esSuper && resumenMiRol[perfil.rol] ? `<p class="panel-hint" style="margin:0 0 16px;">${escapeHtml(resumenMiRol[perfil.rol])}</p>` : ''}
         <h4 style="font-size:.95rem;margin-bottom:10px;">Cambiar mi contraseña</h4>
         <div class="campo-form"><label>Contraseña actual</label><input type="password" id="secClaveActual" placeholder="••••••••"></div>
         <div class="campo-form"><label>Nueva contraseña (mín. 8 caracteres)</label><input type="password" id="secClaveNueva" placeholder="Mínimo 8 caracteres"></div>
@@ -160,11 +167,12 @@ export async function renderSeguridadAdmin() {
       </div>` : ''}
     </div>
 
+    ${esSuper ? `
     <div class="qr-panel-card" style="margin-top:20px;">
       <div class="qr-panel-head">
         <div>
           <h3>Permisos por Perfil de Usuario</h3>
-          <p class="qr-sub">Control de lo que puede ver y gestionar cada miembro del equipo del hotel.</p>
+          <p class="qr-sub">Visible solo para el administrador principal. Cada miembro del equipo únicamente ve sus propios módulos.</p>
         </div>
       </div>
       <div class="tabla-wrap">
@@ -182,7 +190,6 @@ export async function renderSeguridadAdmin() {
       </div>
     </div>
 
-    ${esSuper ? `
     <div class="qr-panel-card" style="margin-top:20px;">
       <div class="qr-panel-head"><div><h3>Equipo Registrado</h3><p class="qr-sub">Administre los accesos activos y correos de recuperación del personal.</p></div></div>
       <div id="secUsuariosTable">Cargando usuarios...</div>
