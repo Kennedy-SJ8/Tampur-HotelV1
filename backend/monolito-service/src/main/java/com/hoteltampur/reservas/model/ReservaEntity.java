@@ -42,6 +42,7 @@ public class ReservaEntity implements Persistable<String> {
     private LocalDateTime checkoutRealEn;
     private String checkinPor;
     private String checkoutPor;
+    private LocalDateTime alertaCheckoutEnviadaEn;
     private LocalDateTime creadoEn;
 
     @Transient
@@ -150,6 +151,9 @@ public class ReservaEntity implements Persistable<String> {
     public String getCheckoutPor() { return checkoutPor; }
     public void setCheckoutPor(String checkoutPor) { this.checkoutPor = checkoutPor; }
 
+    public LocalDateTime getAlertaCheckoutEnviadaEn() { return alertaCheckoutEnviadaEn; }
+    public void setAlertaCheckoutEnviadaEn(LocalDateTime alertaCheckoutEnviadaEn) { this.alertaCheckoutEnviadaEn = alertaCheckoutEnviadaEn; }
+
     public LocalDateTime getCreadoEn() { return creadoEn; }
     public void setCreadoEn(LocalDateTime creadoEn) { this.creadoEn = creadoEn; }
 
@@ -182,7 +186,8 @@ public class ReservaEntity implements Persistable<String> {
                 checkinRealEn,
                 checkoutRealEn,
                 checkinPor,
-                checkoutPor
+                checkoutPor,
+                alertaCheckoutEnviadaEn
         );
     }
 }

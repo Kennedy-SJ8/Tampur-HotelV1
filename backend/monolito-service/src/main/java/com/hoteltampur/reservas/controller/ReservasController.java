@@ -5,6 +5,7 @@ import com.hoteltampur.reservas.model.Habitacion;
 import com.hoteltampur.reservas.model.HabitacionEntity;
 import com.hoteltampur.reservas.model.Reserva;
 import com.hoteltampur.reservas.model.ReservaRequest;
+import com.hoteltampur.reservas.service.CheckoutAlertaScheduler;
 import com.hoteltampur.reservas.service.DisponibilidadService;
 import com.hoteltampur.reservas.service.ReservaService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -27,13 +28,16 @@ public class ReservasController {
 
     private final ReservaService reservaService;
     private final DisponibilidadService disponibilidadService;
+    private final CheckoutAlertaScheduler checkoutAlertaScheduler;
     private final AuditLogService auditLogService;
 
     public ReservasController(ReservaService reservaService,
                               DisponibilidadService disponibilidadService,
+                              CheckoutAlertaScheduler checkoutAlertaScheduler,
                               AuditLogService auditLogService) {
         this.reservaService = reservaService;
         this.disponibilidadService = disponibilidadService;
+        this.checkoutAlertaScheduler = checkoutAlertaScheduler;
         this.auditLogService = auditLogService;
     }
 
@@ -91,6 +95,51 @@ public class ReservasController {
             auditLogService.registrarActual("ASIGNAR_HABITACION", "reservas/" + codigo, "Habitación: " + num, req.getRemoteAddr());
         }
         return res;
+    }
+
+    @PatchMapping("/reservas/{codigo}/extender")
+    @PreAuthorize("hasAnyRole('SUPERADMIN', 'RECEPCION')")
+    public ResponseEntity<?> extenderEstadia(@PathVariable String codigo,
+                                             @RequestBody Map<String, Object> body,
+                                             HttpServletRequest req) {
+        int nochesAdicionales = 0;
+        Object raw = body != null ? body.get("nochesAdicionales") : null;
+        if (raw instanceof Number n) {
+            nochesAdicionales = n.intValue();
+        } else if (raw != null) {
+            try { nochesAdicionales = Integer.parseInt(raw.toString().trim()); } catch (NumberFormatException ignored) {}
+        }
+        ResponseEntity<?> res = reservaService.extenderEstadia(codigo, nochesAdicionales);
+        if (res.getStatusCode().is2xxSuccessful()) {
+            auditLogService.registrarActual("EXTENDER_ESTADIA", "reservas/" + codigo,
+                    "+" + nochesAdicionales + " noche(s) adicionales", req.getRemoteAddr());
+        }
+        return res;
+    }
+
+    @PostMapping("/reservas/{codigo}/alerta-checkout")
+    @PreAuthorize("hasAnyRole('SUPERADMIN', 'RECEPCION')")
+    public ResponseEntity<?> enviarAlertaCheckout(@PathVariable String codigo,
+                                                  @RequestBody(required = false) Map<String, Object> body,
+                                                  HttpServletRequest req) {
+        boolean incluirHuesped = body == null || !Boolean.FALSE.equals(body.get("incluirHuesped"));
+        ResponseEntity<?> res = checkoutAlertaScheduler.enviarAlertaIndividual(codigo, incluirHuesped);
+        if (res.getStatusCode().is2xxSuccessful()) {
+            auditLogService.registrarActual("ALERTA_CHECKOUT", "reservas/" + codigo,
+                    "Aviso de vencimiento de Check-out enviado por correo", req.getRemoteAddr());
+        }
+        return res;
+    }
+
+    @PostMapping("/reservas/alertas-checkout/ejecutar")
+    @PreAuthorize("hasAnyRole('SUPERADMIN', 'RECEPCION')")
+    public ResponseEntity<?> ejecutarAlertasCheckout(@RequestBody(required = false) Map<String, Object> body,
+                                                     HttpServletRequest req) {
+        boolean incluirHuesped = body == null || !Boolean.FALSE.equals(body.get("incluirHuesped"));
+        Map<String, Object> res = checkoutAlertaScheduler.ejecutarRevisionManual(incluirHuesped);
+        auditLogService.registrarActual("ALERTA_CHECKOUT_LOTE", "reservas/alertas-checkout",
+                "Alertas enviadas: " + res.get("alertasEnviadas"), req.getRemoteAddr());
+        return ResponseEntity.ok(res);
     }
 
     @DeleteMapping("/reservas/{codigo}")

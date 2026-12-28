@@ -299,6 +299,24 @@ async function renderReservas() {
     const rolActual = getRolActual();
     const puedeOperar = rolActual === 'SUPERADMIN' || rolActual === 'RECEPCION';
     const puedeEliminar = rolActual === 'SUPERADMIN';
+    const hoyIso = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' });
+    const porVencerHoy = rs.filter(r =>
+      r.estado !== 'Cancelada' &&
+      String(r.estadoEstadia || '').toUpperCase() === 'CHECKED_IN' &&
+      r.fechaSalida && r.fechaSalida <= hoyIso
+    );
+    const alertaBanner = (puedeOperar && porVencerHoy.length > 0)
+      ? `<div class="checkout-alert-banner">
+           <div class="checkout-alert-copy">
+             <span class="checkout-alert-ico">${svgIcon('clock')}</span>
+             <div>
+               <b>${porVencerHoy.length} ${porVencerHoy.length === 1 ? 'habitación con Check-out por vencer hoy' : 'habitaciones con Check-out por vencer hoy'}</b>
+               <span>El sistema avisa automáticamente al correo de recepción para coordinar salida o días adicionales.</span>
+             </div>
+           </div>
+           <button type="button" class="btn-sm btn-avisar-co btn-ico-inline" id="btnEnviarAlertasCheckoutLote">${svgIcon('mail')} Enviar avisos ahora</button>
+         </div>`
+      : '';
 
     const filtros = `
       <div class="mon-toolbar-card">
@@ -341,6 +359,9 @@ async function renderReservas() {
       const estQrUp = String(r.estadoEstadia || 'PENDIENTE').toUpperCase();
       const yaEscaneadaQr = estQrUp === 'CHECKED_IN' || estQrUp === 'CHECKED_OUT';
       const puedeReasignarHab = puedeOperar && r.estado !== 'Cancelada' && estQrUp !== 'CHECKED_OUT';
+      const puedeExtender = puedeOperar && r.estado !== 'Cancelada' && estQrUp !== 'CHECKED_OUT';
+      const puedeAvisarCheckout = puedeOperar && r.estado !== 'Cancelada' && estQrUp !== 'CHECKED_OUT' && (estQrUp === 'CHECKED_IN' || r.checkoutHoy);
+      const vencidoHoy = r.estado !== 'Cancelada' && estQrUp === 'CHECKED_IN' && r.fechaSalida && r.fechaSalida < hoyIso;
 
       return `
       <tr class="${escapeHtml(rowCls)}" data-estado="${escapeHtml(r.estado || '')}" data-pago="${escapeHtml(pagoNorm)}">
@@ -377,14 +398,18 @@ async function renderReservas() {
           <div class="res-cell-stack">
             <div><span class="estado ${escapeHtml(r.estado)}">${escapeHtml(r.estado)}</span></div>
             <div>${badgeEstadoEstadia(r.estadoEstadia, r.estado)}</div>
+            ${vencidoHoy ? '<div class="estadia-ts" style="color:#e11d48;font-weight:700;">Check-out vencido</div>' : ''}
             ${r.checkinRealEn ? `<div class="estadia-ts">In: ${escapeHtml(formatearFechaHora(r.checkinRealEn))}</div>` : ''}
             ${r.checkoutRealEn ? `<div class="estadia-ts">Out: ${escapeHtml(formatearFechaHora(r.checkoutRealEn))}</div>` : ''}
+            ${r.alertaCheckoutEnviadaEn ? `<div class="estadia-ts" style="color:#b45309;">Aviso correo: ${escapeHtml(formatearFechaHora(r.alertaCheckoutEnviadaEn))}</div>` : ''}
           </div>
         </td>
         <td data-label="Acciones" class="td-acciones">
           <div class="res-actions-grid">
             ${esBilletera ? `<button class="btn-sm btn-voucher-ver btn-ico-inline" data-ver-voucher="${codSafe}" title="Ver y ampliar comprobante Yape/Plin">${svgIcon('receipt')} Ver Voucher</button>` : ''}
             <button class="btn-sm btn-qr-ver btn-ico-inline" data-ver-qr="${codSafe}">${svgIcon('qr')} QR</button>
+            ${puedeExtender ? `<button class="btn-sm btn-extender btn-ico-inline" data-extender-cod="${codSafe}" title="Agregar noches adicionales si el huésped desea quedarse más días">${svgIcon('calendarPlus')} + Extender</button>` : ''}
+            ${puedeAvisarCheckout ? `<button class="btn-sm btn-avisar-co btn-ico-inline" data-avisar-co="${codSafe}" title="Enviar correo de aviso de Check-out a recepción y huésped">${svgIcon('mail')} Avisar Check-out</button>` : ''}
             ${!yaEscaneadaQr && puedeOperar && r.estado !== 'Confirmada' ? `<button class="btn-sm btn-confirmar btn-ico-inline" data-estado-cod="${codSafe}" data-estado-val="Confirmada" data-pago-tipo="${escapeHtml(pagoNorm)}" data-monto="${Number(r.total || 0)}">${svgIcon('check')} ${pagoNorm === 'efectivo' ? 'Cobrar Efectivo' : escapeHtml(tSafe('mon_confirmar'))}</button>` : ''}
             ${!yaEscaneadaQr && puedeOperar && r.estado !== 'Cancelada' ? (esBilletera
               ? `<button class="btn-sm btn-cancelar btn-ico-inline" data-cancel-con-voucher="${codSafe}" title="Debe revisar el voucher antes de cancelar este pago">${svgIcon('x')} Revisar y Cancelar</button>`
@@ -395,7 +420,7 @@ async function renderReservas() {
       </tr>`;
     }).join('');
 
-    cont.innerHTML = kpis + filtros + `
+    cont.innerHTML = kpis + alertaBanner + filtros + `
       <div class="res-sub" id="monCountLabel" style="margin:0 0 8px 4px;">Mostrando ${rs.length} de ${rs.length} reservas</div>
       <div class="tabla-wrap">
         <table class="tabla tabla-responsive-cards" id="tablaReservas">
@@ -433,6 +458,7 @@ async function renderReservas() {
 
     document.getElementById('btnExportarExcelMon')?.addEventListener('click', e => exportarReporteExcelProfesional(e.currentTarget));
     document.getElementById('btnIrQr')?.addEventListener('click', () => cambiarTab('qr'));
+    document.getElementById('btnEnviarAlertasCheckoutLote')?.addEventListener('click', () => ejecutarAlertasCheckoutLote());
     let deb;
     document.getElementById('filtroReservas')?.addEventListener('input', () => { clearTimeout(deb); deb = setTimeout(filtrar, 150); });
     document.getElementById('filtroPago')?.addEventListener('change', filtrar);
@@ -451,6 +477,8 @@ async function renderReservas() {
     cont.querySelectorAll('[data-ver-voucher]').forEach(b => b.addEventListener('click', () => abrirModalVoucherAdmin(b.dataset.verVoucher, false)));
     cont.querySelectorAll('[data-cancel-con-voucher]').forEach(b => b.addEventListener('click', () => abrirModalVoucherAdmin(b.dataset.cancelConVoucher, true)));
     cont.querySelectorAll('[data-asignar-hab]').forEach(b => b.addEventListener('click', () => asignarHabitacion(b.dataset.asignarHab)));
+    cont.querySelectorAll('[data-extender-cod]').forEach(b => b.addEventListener('click', () => extenderEstadiaAdmin(b.dataset.extenderCod)));
+    cont.querySelectorAll('[data-avisar-co]').forEach(b => b.addEventListener('click', () => enviarAlertaCheckoutAdmin(b.dataset.avisarCo)));
     cont.querySelectorAll('[data-estado-cod]').forEach(b => b.addEventListener('click', () => accionReservaBackend(b.dataset.estadoCod, b.dataset.estadoVal, b.dataset.pagoTipo, Number(b.dataset.monto || 0))));
     cont.querySelectorAll('[data-del-cod]').forEach(b => b.addEventListener('click', () => eliminarReservaBackend(b.dataset.delCod)));
   } catch (e) {
@@ -714,6 +742,100 @@ async function verificarVoucherBackend(pagoId, aprobar) {
     operacionesEnCurso.delete(lockKey);
     if (btnAp) btnAp.disabled = false;
     if (btnRe) btnRe.disabled = false;
+  }
+}
+
+async function extenderEstadiaAdmin(codigo) {
+  const lockKey = 'ext:' + codigo;
+  if (operacionesEnCurso.has(lockKey)) return;
+  const r = reservasCacheAdmin.find(x => x.codigo === codigo);
+  const entrada = prompt(
+    `Extender estadía de ${r ? r.nombre : codigo} (salida actual: ${r ? r.fechaSalida : '—'}).\n¿Cuántas noches adicionales desea agregar? (1 a 30)`,
+    '1'
+  );
+  if (entrada === null) return;
+  const noches = parseInt(String(entrada).trim(), 10);
+  if (isNaN(noches) || noches < 1 || noches > 30) {
+    showToast('Ingrese un número válido entre 1 y 30 noches adicionales.', 'warn', 3500);
+    return;
+  }
+  operacionesEnCurso.add(lockKey);
+  try {
+    const res = await fetchAdmin(API_RESERVAS + '/api/reservas/' + encodeURIComponent(codigo) + '/extender', {
+      method: 'PATCH',
+      body: JSON.stringify({ nochesAdicionales: noches })
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast(d.error || 'No se pudo extender la estadía.', res.status === 409 ? 'warn' : 'err', 4800);
+      return;
+    }
+    showToast(
+      `Estadía extendida +${noches} noche(s). Nueva salida: ${d.nuevaFechaSalida} (+S/ ${Number(d.costoAdicional || 0).toFixed(2)}).`,
+      'ok',
+      4800
+    );
+    calCache = null;
+    renderReservas();
+  } catch (e) {
+    if (e.message !== '401') showToast('Error de conexión al extender la estadía.', 'err');
+  } finally {
+    operacionesEnCurso.delete(lockKey);
+  }
+}
+
+async function enviarAlertaCheckoutAdmin(codigo) {
+  const lockKey = 'co:' + codigo;
+  if (operacionesEnCurso.has(lockKey)) return;
+  const r = reservasCacheAdmin.find(x => x.codigo === codigo);
+  if (!confirm(`¿Enviar correo de aviso de vencimiento de Check-out para ${r ? r.nombre : codigo} (Hab. ${r?.numeroHabitacion || '—'}) a recepción y al huésped?`)) return;
+  operacionesEnCurso.add(lockKey);
+  try {
+    const res = await fetchAdmin(API_RESERVAS + '/api/reservas/' + encodeURIComponent(codigo) + '/alerta-checkout', {
+      method: 'POST',
+      body: JSON.stringify({ incluirHuesped: true })
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast(d.error || 'No se pudo enviar la alerta por correo.', 'err', 4500);
+      return;
+    }
+    showToast(d.mensaje || 'Aviso de vencimiento de Check-out enviado por correo.', 'ok', 4200);
+    renderReservas();
+  } catch (e) {
+    if (e.message !== '401') showToast('Error de conexión al enviar el aviso.', 'err');
+  } finally {
+    operacionesEnCurso.delete(lockKey);
+  }
+}
+
+async function ejecutarAlertasCheckoutLote() {
+  const lockKey = 'co:lote';
+  if (operacionesEnCurso.has(lockKey)) return;
+  operacionesEnCurso.add(lockKey);
+  try {
+    const res = await fetchAdmin(API_RESERVAS + '/api/reservas/alertas-checkout/ejecutar', {
+      method: 'POST',
+      body: JSON.stringify({ incluirHuesped: true })
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast(d.error || 'No se pudieron procesar las alertas de Check-out.', 'err', 4000);
+      return;
+    }
+    const n = Number(d.alertasEnviadas || 0);
+    showToast(
+      n > 0
+        ? `Se enviaron ${n} alerta(s) de vencimiento de Check-out al correo de recepción.`
+        : 'Todas las habitaciones con Check-out hoy ya habían recibido su alerta de correo.',
+      n > 0 ? 'ok' : 'info',
+      4500
+    );
+    renderReservas();
+  } catch (e) {
+    if (e.message !== '401') showToast('Error de conexión al revisar alertas.', 'err');
+  } finally {
+    operacionesEnCurso.delete(lockKey);
   }
 }
 

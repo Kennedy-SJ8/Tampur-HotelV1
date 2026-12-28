@@ -54,6 +54,12 @@ public interface ReservaRepository extends JpaRepository<ReservaEntity, String> 
                                                      @Param("fechaEntrada") LocalDate fechaEntrada,
                                                      @Param("fechaSalida") LocalDate fechaSalida);
 
+    @Query("SELECT r FROM ReservaEntity r WHERE r.estado <> 'Cancelada' " +
+           "AND UPPER(COALESCE(r.estadoEstadia, 'PENDIENTE')) = 'CHECKED_IN' " +
+           "AND r.fechaSalida <= :hoy " +
+           "AND r.alertaCheckoutEnviadaEn IS NULL")
+    List<ReservaEntity> findPendientesAlertaCheckout(@Param("hoy") LocalDate hoy);
+
     @Query("SELECT r FROM ReservaEntity r WHERE r.dni = :dni " +
            "AND r.tipoHabitacion = :tipo " +
            "AND r.fechaEntrada = :fechaEntrada " +

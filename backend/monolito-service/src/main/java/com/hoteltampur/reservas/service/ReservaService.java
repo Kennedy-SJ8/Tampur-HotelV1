@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -267,6 +268,68 @@ public class ReservaService {
             reservaRepo.save(actual);
             disponibilidadService.bloquearFechas(actual.getFechaEntrada(), actual.getFechaSalida(), nuevoNum, actual.getCodigo());
             return ResponseEntity.ok(actual.toRecord());
+        }
+    }
+
+    @Transactional
+    public ResponseEntity<?> extenderEstadia(String codigo, int nochesAdicionales) {
+        if (nochesAdicionales < 1 || nochesAdicionales > 30) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "error", "Indique entre 1 y 30 noches adicionales para extender la estadía."
+            ));
+        }
+        synchronized (lockFor(codigo)) {
+            ReservaEntity actual = reservaRepo.findByCodigoIgnoreCase(codigo).orElse(null);
+            if (actual == null) return ResponseEntity.notFound().build();
+
+            String estQr = actual.getEstadoEstadia() == null ? "PENDIENTE" : actual.getEstadoEstadia().toUpperCase();
+            if ("Cancelada".equalsIgnoreCase(actual.getEstado()) || "CHECKED_OUT".equals(estQr)) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                        "error", "No se puede extender una reserva cancelada o que ya realizó Check-out."
+                ));
+            }
+
+            LocalDate salidaAnterior = actual.getFechaSalida();
+            LocalDate nuevaSalida = salidaAnterior.plusDays(nochesAdicionales);
+            String numHab = actual.getNumeroHabitacion();
+
+            if (numHab != null && !numHab.isBlank()) {
+                if (!disponibilidadService.estaDisponible(numHab, salidaAnterior, nuevaSalida)) {
+                    return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                            "error", "La habitación " + numHab + " ya tiene otra reserva entre "
+                                    + salidaAnterior + " y " + nuevaSalida
+                                    + ". Reasigne otra habitación o reduzca las noches adicionales."
+                    ));
+                }
+                try {
+                    disponibilidadService.bloquearFechas(salidaAnterior, nuevaSalida, numHab, actual.getCodigo());
+                } catch (DataIntegrityViolationException | IllegalStateException ex) {
+                    return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                            "error", "Las fechas adicionales de la habitación " + numHab + " acaban de ocuparse."
+                    ));
+                }
+            }
+
+            double precioNoche = obtenerPrecioNoche(actual.getTipoHabitacion());
+            double costoAdicional = precioNoche * nochesAdicionales;
+            actual.setFechaSalida(nuevaSalida);
+            actual.setNoches(actual.getNoches() + nochesAdicionales);
+            actual.setTotal(actual.getTotal() + costoAdicional);
+            // Reiniciar marca de alerta para avisar automáticamente en la nueva fecha de salida
+            actual.setAlertaCheckoutEnviadaEn(null);
+            reservaRepo.save(actual);
+
+            Reserva record = actual.toRecord();
+            notificacionPort.enviarConfirmacionReserva(record);
+            log.info("Estadía extendida: {} (+{} noches, nueva salida {}, +S/ {})",
+                    actual.getCodigo(), nochesAdicionales, nuevaSalida, costoAdicional);
+            return ResponseEntity.ok(Map.of(
+                    "ok", true,
+                    "nochesAdicionales", nochesAdicionales,
+                    "costoAdicional", costoAdicional,
+                    "nuevaFechaSalida", nuevaSalida.toString(),
+                    "reserva", record
+            ));
         }
     }
 

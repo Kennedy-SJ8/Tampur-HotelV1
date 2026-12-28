@@ -52,6 +52,7 @@ create table if not exists reservas (
   checkout_real_en     timestamptz,
   checkin_por          text,
   checkout_por         text,
+  alerta_checkout_enviada_en timestamptz,
   creado_en            timestamptz default now()
 );
 
@@ -67,6 +68,7 @@ alter table reservas add column if not exists checkin_real_en      timestamptz;
 alter table reservas add column if not exists checkout_real_en     timestamptz;
 alter table reservas add column if not exists checkin_por          text;
 alter table reservas add column if not exists checkout_por         text;
+alter table reservas add column if not exists alerta_checkout_enviada_en timestamptz;
 alter table reservas add column if not exists creado_en            timestamptz default now();
 
 -- 3. Tabla de disponibilidad (calendario y bloqueos manuales)

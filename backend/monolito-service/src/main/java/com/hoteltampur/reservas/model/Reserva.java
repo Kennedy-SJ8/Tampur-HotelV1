@@ -27,6 +27,7 @@ public record Reserva(
         LocalDateTime checkinRealEn,
         LocalDateTime checkoutRealEn,
         String checkinPor,
-        String checkoutPor
+        String checkoutPor,
+        LocalDateTime alertaCheckoutEnviadaEn
 ) {
 }
