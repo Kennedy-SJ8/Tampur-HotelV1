@@ -5426,3 +5426,90 @@ body.tema-oscuro .btn-manual-res {
   .rm-fila-3, .rm-checks, .ext-modal-actions { grid-template-columns: 1fr; }
   .modal .caja.caja-extender, .modal .caja.caja-manual { padding: 22px 16px; }
 }
+
+/* Modal de confirmación visual reutilizable (reemplaza confirm() nativo) */
+.tampur-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 175;
+  background: rgba(6, 18, 13, 0.62);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+.tampur-confirm-overlay.visible { opacity: 1; }
+.tampur-confirm-card {
+  width: min(430px, 94vw);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 24px;
+  padding: 26px 24px 22px;
+  text-align: center;
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.36);
+  transform: translateY(10px) scale(0.97);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.tampur-confirm-overlay.visible .tampur-confirm-card { transform: none; }
+.tampur-cf-ico {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 12px;
+}
+.tampur-cf-ico.danger { background: rgba(225, 29, 72, 0.14); color: #e11d48; }
+.tampur-cf-ico.warn { background: rgba(245, 158, 11, 0.16); color: #d97706; }
+.tampur-cf-ico.ok { background: rgba(16, 185, 129, 0.16); color: #059669; }
+.tampur-cf-ico .ui-ico { width: 24px; height: 24px; }
+.tampur-confirm-card h3 {
+  font-size: 1.18rem;
+  font-weight: 800;
+  color: var(--text-main);
+  margin-bottom: 6px;
+}
+.tampur-cf-msg {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+  margin: 0;
+}
+.tampur-cf-detail {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-surface);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.tampur-cf-actions {
+  display: grid;
+  grid-template-columns: 0.85fr 1.15fr;
+  gap: 10px;
+  margin-top: 18px;
+}
+.tampur-cf-actions .btn-sm {
+  height: 44px;
+  border-radius: 999px;
+  font-size: 0.84rem;
+}
+.tampur-cf-btn {
+  height: 44px;
+  border: none;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #ffffff;
+  cursor: pointer;
+  transition: filter 0.18s ease, transform 0.18s ease;
+  outline: none;
+}
+.tampur-cf-btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
+.tampur-cf-btn-danger { background: linear-gradient(135deg, #e11d48, #be123c); box-shadow: 0 10px 22px -6px rgba(225, 29, 72, 0.45); }
+.tampur-cf-btn-warn { background: linear-gradient(135deg, #f59e0b, #d97706); box-shadow: 0 10px 22px -6px rgba(217, 119, 6, 0.45); }
+.tampur-cf-btn-ok { background: linear-gradient(135deg, #10b981, #059669); box-shadow: 0 10px 22px -6px rgba(5, 150, 105, 0.45); }

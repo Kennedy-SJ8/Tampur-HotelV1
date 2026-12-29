@@ -1,7 +1,7 @@
 // SRP: Panel Administrativo (Auth, Monitoreo de Reservas, Plano 4 Pisos, Calendario Dinámico 20 Hab, Limpieza, Caja, Tarifas).
 
 import { API_RESERVAS, API_BACKOFFICE, fetchAdmin, fetchWithTimeout, getAdminToken, getAdminRefreshToken, getAdminProfile, setAdminSession, setOnUnauthorized } from '../core/apiClient.js';
-import { escapeHtml, formatearFechaHora, construirQrPayload, badgeEstadoEstadia, showToast, svgIcon } from '../core/utils.js';
+import { escapeHtml, formatearFechaHora, construirQrPayload, badgeEstadoEstadia, showToast, svgIcon, confirmarAccionModal } from '../core/utils.js';
 import { validarDocumento, validarNombre, validarTelefono, validarCorreo } from '../core/validators.js';
 import { consultarDecolectaApi } from '../services/decolectaService.js';
 import { TARIFAS, habitacionesActuales, getHabitacionesLocalAdmin, setHabitacionesLocalAdmin, cargarTarifasLocales, sincronizarHabitacionesDesdeServidor } from '../services/hotelCatalog.js';
@@ -724,8 +724,15 @@ async function abrirModalVoucherAdmin(codigo, modoCancelar = false) {
     }
 
     document.getElementById('btnAprobarVoucher')?.addEventListener('click', () => verificarVoucherBackend(p.id, true));
-    document.getElementById('btnRechazarVoucher')?.addEventListener('click', () => {
-      if (!confirm(`¿Confirma que revisó el voucher y desea RECHAZAR el pago de S/ ${montoFmt} y CANCELAR la reserva ${codigo}?`)) return;
+    document.getElementById('btnRechazarVoucher')?.addEventListener('click', async () => {
+      const ok = await confirmarAccionModal({
+        titulo: 'Rechazar comprobante y cancelar',
+        mensaje: `¿Confirma que revisó el voucher de S/ ${montoFmt} y desea rechazar el pago y cancelar la reserva ${codigo}?`,
+        detalle: 'Las fechas reservadas se liberarán automáticamente.',
+        textoConfirmar: 'Sí, rechazar y cancelar',
+        variante: 'danger'
+      });
+      if (!ok) return;
       verificarVoucherBackend(p.id, false);
     });
   } catch (e) {
@@ -817,7 +824,14 @@ async function registrarCheckoutDirectoAdmin(codigo) {
   if (operacionesEnCurso.has(lockKey)) return;
   const r = reservasCacheAdmin.find(x => x.codigo === codigo);
   const hab = r?.numeroHabitacion ? `Hab. #${r.numeroHabitacion}` : 'la habitación';
-  if (!confirm(`¿Registrar CHECK-OUT ahora para ${r ? r.nombre : codigo} (${hab})?\n\nLa estadía se marcará como Finalizada y ${hab} pasará automáticamente a Limpieza Pendiente.`)) return;
+  const ok = await confirmarAccionModal({
+    titulo: `Registrar Check-out · ${hab}`,
+    mensaje: `¿Registrar salida ahora para ${r ? r.nombre : codigo}?`,
+    detalle: `La estadía se marcará como Finalizada y ${hab} pasará automáticamente a Limpieza Pendiente.`,
+    textoConfirmar: 'Confirmar Check-out',
+    variante: 'warn'
+  });
+  if (!ok) return;
   operacionesEnCurso.add(lockKey);
   try {
     const res = await fetchAdmin(API_RESERVAS + '/api/checkin-out/escanear', {
@@ -1198,7 +1212,14 @@ async function enviarAlertaCheckoutAdmin(codigo) {
   const lockKey = 'co:' + codigo;
   if (operacionesEnCurso.has(lockKey)) return;
   const r = reservasCacheAdmin.find(x => x.codigo === codigo);
-  if (!confirm(`¿Enviar correo de aviso de vencimiento de Check-out para ${r ? r.nombre : codigo} (Hab. ${r?.numeroHabitacion || '—'}) a recepción y al huésped?`)) return;
+  const ok = await confirmarAccionModal({
+    titulo: 'Enviar aviso de Check-out por correo',
+    mensaje: `¿Enviar correo de vencimiento de Check-out para ${r ? r.nombre : codigo} (Hab. ${r?.numeroHabitacion || '—'})?`,
+    detalle: 'Se notificará al correo de recepción (con enlace directo de WhatsApp) y se enviará una cortesía al huésped.',
+    textoConfirmar: 'Enviar aviso ahora',
+    variante: 'warn'
+  });
+  if (!ok) return;
   operacionesEnCurso.add(lockKey);
   try {
     const res = await fetchAdmin(API_RESERVAS + '/api/reservas/' + encodeURIComponent(codigo) + '/alerta-checkout', {
@@ -1253,10 +1274,16 @@ async function accionReservaBackend(codigo, estado, pagoTipo = '', monto = 0) {
   const lockKey = 'res:' + codigo;
   if (operacionesEnCurso.has(lockKey)) return;
   const esCobroEfectivo = estado === 'Confirmada' && pagoTipo === 'efectivo';
-  const pregunta = esCobroEfectivo
-    ? `¿Confirma que cobró S/ ${Number(monto).toFixed(2)} en EFECTIVO en recepción para la reserva ${codigo}? (Se confirmará la reserva y se aprobará el pago en Caja)`
-    : `¿Desea ${estado === 'Confirmada' ? 'confirmar' : 'cancelar'} la reserva ${codigo}?`;
-  if (!confirm(pregunta)) return;
+  const ok = await confirmarAccionModal({
+    titulo: esCobroEfectivo ? `Cobrar S/ ${Number(monto).toFixed(2)} en efectivo` : (estado === 'Confirmada' ? `Confirmar reserva ${codigo}` : `Cancelar reserva ${codigo}`),
+    mensaje: esCobroEfectivo
+      ? `¿Confirma que cobró S/ ${Number(monto).toFixed(2)} en efectivo en recepción para la reserva ${codigo}?`
+      : `¿Desea ${estado === 'Confirmada' ? 'confirmar' : 'cancelar'} la reserva ${codigo}?`,
+    detalle: esCobroEfectivo ? 'Se confirmará la reserva y se aprobará el ingreso en Caja.' : (estado === 'Cancelada' ? 'Las fechas quedarán libres nuevamente.' : ''),
+    textoConfirmar: esCobroEfectivo ? 'Confirmar cobro' : (estado === 'Confirmada' ? 'Sí, confirmar' : 'Sí, cancelar'),
+    variante: estado === 'Cancelada' ? 'danger' : 'ok'
+  });
+  if (!ok) return;
   operacionesEnCurso.add(lockKey);
   try {
     const res = await fetchAdmin(API_RESERVAS + '/api/reservas/' + encodeURIComponent(codigo) + '/estado', {
@@ -1306,7 +1333,15 @@ async function asignarHabitacion(codigo) {
 }
 
 async function eliminarReservaBackend(codigo) {
-  if (!confirm(`¿Eliminar permanentemente la reserva ${codigo}?`)) return;
+  const r = reservasCacheAdmin.find(x => x.codigo === codigo);
+  const ok = await confirmarAccionModal({
+    titulo: `Eliminar reserva ${codigo}`,
+    mensaje: `¿Desea eliminar permanentemente la reserva de ${r ? r.nombre : codigo}?`,
+    detalle: 'Esta acción eliminará el registro, sus eventos QR y pagos asociados, y liberará la habitación si no tiene otro huésped alojado.',
+    textoConfirmar: 'Sí, eliminar',
+    variante: 'danger'
+  });
+  if (!ok) return;
   try {
     await fetchAdmin(API_RESERVAS + '/api/reservas/' + encodeURIComponent(codigo), { method: 'DELETE' });
     showToast(`Reserva ${codigo} eliminada.`, 'ok');

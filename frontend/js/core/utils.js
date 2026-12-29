@@ -127,3 +127,61 @@ export function showToast(mensaje, tipo = 'info', duracion = 3600) {
     setTimeout(() => toast.remove(), 300);
   }, duracion);
 }
+
+/**
+ * Modal de confirmación visual reutilizable (reemplaza el confirm() nativo del navegador).
+ * Devuelve Promise<boolean>.
+ */
+export function confirmarAccionModal({
+  titulo = 'Confirmar acción',
+  mensaje = '¿Desea continuar?',
+  detalle = '',
+  textoConfirmar = 'Confirmar',
+  textoCancelar = 'Cancelar',
+  variante = 'ok' // 'danger' | 'warn' | 'ok'
+} = {}) {
+  return new Promise(resolve => {
+    document.getElementById('tampurConfirmOverlay')?.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'tampurConfirmOverlay';
+    overlay.className = 'tampur-confirm-overlay';
+
+    const icoName = variante === 'danger' ? 'trash' : variante === 'warn' ? 'alert' : 'checkCircle';
+    const btnCls = variante === 'danger' ? 'tampur-cf-btn-danger' : variante === 'warn' ? 'tampur-cf-btn-warn' : 'tampur-cf-btn-ok';
+
+    overlay.innerHTML = `
+      <div class="tampur-confirm-card" role="dialog" aria-modal="true">
+        <div class="tampur-cf-ico ${escapeHtml(variante)}">${svgIcon(icoName)}</div>
+        <h3>${escapeHtml(titulo)}</h3>
+        <p class="tampur-cf-msg">${escapeHtml(mensaje)}</p>
+        ${detalle ? `<div class="tampur-cf-detail">${escapeHtml(detalle)}</div>` : ''}
+        <div class="tampur-cf-actions">
+          <button type="button" class="btn-sm btn-eliminar" id="tcfCancelar">${escapeHtml(textoCancelar)}</button>
+          <button type="button" class="tampur-cf-btn ${btnCls}" id="tcfAceptar">${escapeHtml(textoConfirmar)}</button>
+        </div>
+      </div>`;
+
+    let cerrado = false;
+    const cerrar = valor => {
+      if (cerrado) return;
+      cerrado = true;
+      document.removeEventListener('keydown', onKey);
+      overlay.classList.remove('visible');
+      setTimeout(() => overlay.remove(), 180);
+      resolve(valor);
+    };
+    const onKey = e => {
+      if (e.key === 'Escape') { e.stopPropagation(); cerrar(false); }
+    };
+
+    overlay.addEventListener('click', e => { if (e.target === overlay) cerrar(false); });
+    overlay.querySelector('#tcfCancelar')?.addEventListener('click', () => cerrar(false));
+    overlay.querySelector('#tcfAceptar')?.addEventListener('click', () => cerrar(true));
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(overlay);
+    requestAnimationFrame(() => {
+      overlay.classList.add('visible');
+      overlay.querySelector('#tcfAceptar')?.focus();
+    });
+  });
+}
