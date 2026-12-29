@@ -2,6 +2,8 @@
 
 import { API_RESERVAS, API_BACKOFFICE, fetchAdmin, fetchWithTimeout, getAdminToken, getAdminRefreshToken, getAdminProfile, setAdminSession, setOnUnauthorized } from '../core/apiClient.js';
 import { escapeHtml, formatearFechaHora, construirQrPayload, badgeEstadoEstadia, showToast, svgIcon } from '../core/utils.js';
+import { validarDocumento, validarNombre, validarTelefono, validarCorreo } from '../core/validators.js';
+import { consultarDecolectaApi } from '../services/decolectaService.js';
 import { TARIFAS, habitacionesActuales, getHabitacionesLocalAdmin, setHabitacionesLocalAdmin, cargarTarifasLocales, sincronizarHabitacionesDesdeServidor } from '../services/hotelCatalog.js';
 import { createFloorPlanController } from './floorPlanView.js';
 import { renderQrScanner, detenerCamaraQr } from './qrScannerView.js';
@@ -13,6 +15,8 @@ let reservasCacheAdmin = [];
 let adminFloorController = null;
 let calAnio, calMes, calCache = null, calCacheKey = '', calOpen = null, calPisoFiltro = 0;
 let vlbZoom = 1, vlbRot = 0;
+let extReservaActual = null;
+let rmDocVerificado = false;
 const operacionesEnCurso = new Set();
 const MESES_CAL = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const DIAS_CAL = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -37,6 +41,8 @@ export function cerrarAdmin() {
   detenerCamaraQr();
   cerrarModalVoucher();
   cerrarLightboxVoucher();
+  cerrarModalExtender();
+  cerrarModalReservaManual();
   cerrarModalPase();
   volverAlLogin();
   document.getElementById('adminLogin')?.classList.remove('abierto');
@@ -346,6 +352,7 @@ async function renderReservas() {
           <option value="efectivo">Efectivo</option>
         </select>
         <div class="mon-toolbar-actions">
+          ${puedeOperar ? `<button type="button" class="btn-sm btn-manual-res btn-ico-inline" id="btnAbrirReservaManual">${svgIcon('calendarPlus')} + Reserva Manual</button>` : ''}
           <button type="button" class="btn-sm btn-confirmar btn-ico-inline" id="btnExportarExcelMon">${svgIcon('excel')} Excel (.xlsx)</button>
           ${puedeOperar ? `<button type="button" class="btn-sm btn-confirmar btn-ico-inline" id="btnIrQr">${svgIcon('qr')} Escáner QR</button>` : '<span class="chip-metodo">Modo consulta (Rol ' + escapeHtml(rolActual) + ')</span>'}
         </div>
@@ -469,6 +476,7 @@ async function renderReservas() {
       if (lbl) lbl.textContent = `Mostrando ${visibles} de ${rs.length} reservas`;
     };
 
+    document.getElementById('btnAbrirReservaManual')?.addEventListener('click', () => abrirModalReservaManual());
     document.getElementById('btnExportarExcelMon')?.addEventListener('click', e => exportarReporteExcelProfesional(e.currentTarget));
     document.getElementById('btnIrQr')?.addEventListener('click', () => cambiarTab('qr'));
     document.getElementById('btnEnviarAlertasCheckoutLote')?.addEventListener('click', () => ejecutarAlertasCheckoutLote());
@@ -837,53 +845,352 @@ async function registrarCheckoutDirectoAdmin(codigo) {
   }
 }
 
-async function extenderEstadiaAdmin(codigo) {
-  const lockKey = 'ext:' + codigo;
-  if (operacionesEnCurso.has(lockKey)) return;
+function obtenerTarifaPorTipo(tipo) {
+  const k = String(tipo || 'Simple').toLowerCase();
+  return Number(TARIFAS[k] || (k === 'simple' ? 60 : k === 'matrimonial' ? 80 : k === 'queen' ? 120 : 140));
+}
+
+function sumarDiasIso(iso, dias) {
+  if (!iso) return '—';
+  const d = new Date(iso + 'T00:00:00');
+  if (isNaN(d.getTime())) return '—';
+  d.setDate(d.getDate() + dias);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function setExtError(msg) {
+  const el = document.getElementById('extError');
+  if (!el) return;
+  el.textContent = msg || '';
+  el.classList.toggle('visible', Boolean(msg));
+}
+
+function actualizarVistaExtender() {
+  const r = extReservaActual;
+  if (!r) return;
+  const inp = document.getElementById('extNoches');
+  const noches = Math.max(1, Math.min(30, parseInt(inp?.value || '1', 10) || 1));
+  const tarifa = obtenerTarifaPorTipo(r.tipoHabitacion);
+  const costoAdic = tarifa * noches;
+  const nuevoTotal = Number(r.total || 0) + costoAdic;
+
+  const elSalAct = document.getElementById('extSalidaActual');
+  const elNuevSal = document.getElementById('extNuevaSalida');
+  const elAdic = document.getElementById('extCostoAdic');
+  const elTot = document.getElementById('extNuevoTotal');
+  if (elSalAct) elSalAct.textContent = r.fechaSalida || '—';
+  if (elNuevSal) elNuevSal.textContent = sumarDiasIso(r.fechaSalida, noches);
+  if (elAdic) elAdic.textContent = `+ S/ ${costoAdic.toFixed(2)} (${noches} × S/ ${tarifa})`;
+  if (elTot) elTot.textContent = `S/ ${nuevoTotal.toFixed(2)}`;
+
+  document.querySelectorAll('#extQuickPills .ext-pill').forEach(btn => {
+    btn.classList.toggle('activo', Number(btn.dataset.extN) === noches);
+  });
+}
+
+export function cerrarModalExtender() {
+  extReservaActual = null;
+  setExtError('');
+  document.getElementById('modalExtenderEstadia')?.classList.remove('abierto');
+}
+
+function extenderEstadiaAdmin(codigo) {
   const r = reservasCacheAdmin.find(x => x.codigo === codigo);
+  if (!r) return;
+  extReservaActual = r;
+  setExtError('');
+
   const hoyIso = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' });
   let sugeridas = 1;
-  let notaVencido = '';
-  if (r && r.fechaSalida && r.fechaSalida < hoyIso) {
-    const msDia = 86400000;
+  const alertEl = document.getElementById('extVencidoAlert');
+  if (r.fechaSalida && r.fechaSalida < hoyIso) {
     const fSal = new Date(r.fechaSalida + 'T00:00:00');
     const fHoy = new Date(hoyIso + 'T00:00:00');
-    const diasAtraso = Math.max(1, Math.round((fHoy - fSal) / msDia));
+    const diasAtraso = Math.max(1, Math.round((fHoy - fSal) / 86400000));
     sugeridas = Math.min(30, diasAtraso + 1);
-    notaVencido = `\n⚠ Esta estadía venció hace ${diasAtraso} día(s). Para cubrir hasta mañana se sugieren ${sugeridas} noches.`;
+    if (alertEl) {
+      alertEl.innerHTML = `<b>Check-out vencido hace ${diasAtraso} ${diasAtraso === 1 ? 'día' : 'días'}:</b> sugerimos agregar <b>${sugeridas} noches</b> para cubrir hasta mañana (${sumarDiasIso(hoyIso, 1)}).`;
+      alertEl.style.display = 'block';
+    }
+  } else if (alertEl) {
+    alertEl.style.display = 'none';
   }
-  const entrada = prompt(
-    `Extender estadía de ${r ? r.nombre : codigo} (salida actual: ${r ? r.fechaSalida : '—'}).${notaVencido}\n¿Cuántas noches adicionales desea agregar? (1 a 30)`,
-    String(sugeridas)
-  );
-  if (entrada === null) return;
-  const noches = parseInt(String(entrada).trim(), 10);
+
+  const tit = document.getElementById('extTitulo');
+  const sub = document.getElementById('extSubtitulo');
+  const inp = document.getElementById('extNoches');
+  if (tit) tit.textContent = `Extender · ${r.codigo}`;
+  if (sub) sub.textContent = `${r.nombre} · ${r.tipoHabitacion}${r.numeroHabitacion ? ' (Hab. #' + r.numeroHabitacion + ')' : ''}`;
+  if (inp) inp.value = String(sugeridas);
+
+  actualizarVistaExtender();
+  document.getElementById('modalExtenderEstadia')?.classList.add('abierto');
+}
+
+export async function confirmarExtensionModal() {
+  const r = extReservaActual;
+  if (!r) return;
+  const lockKey = 'ext:' + r.codigo;
+  if (operacionesEnCurso.has(lockKey)) return;
+
+  const noches = parseInt(String(document.getElementById('extNoches')?.value || '').trim(), 10);
   if (isNaN(noches) || noches < 1 || noches > 30) {
-    showToast('Ingrese un número válido entre 1 y 30 noches adicionales.', 'warn', 3500);
+    setExtError('Ingrese un número válido entre 1 y 30 noches adicionales.');
     return;
   }
+
+  setExtError('');
   operacionesEnCurso.add(lockKey);
+  const btn = document.getElementById('btnConfirmarExtender');
+  if (btn) { btn.disabled = true; btn.textContent = 'Verificando y guardando...'; }
   try {
-    const res = await fetchAdmin(API_RESERVAS + '/api/reservas/' + encodeURIComponent(codigo) + '/extender', {
+    const res = await fetchAdmin(API_RESERVAS + '/api/reservas/' + encodeURIComponent(r.codigo) + '/extender', {
       method: 'PATCH',
       body: JSON.stringify({ nochesAdicionales: noches })
     });
     const d = await res.json().catch(() => ({}));
     if (!res.ok) {
-      showToast(d.error || 'No se pudo extender la estadía.', res.status === 409 ? 'warn' : 'err', 4800);
+      setExtError(d.error || 'No se pudo extender la estadía.');
       return;
     }
+    cerrarModalExtender();
     showToast(
-      `Estadía extendida +${noches} noche(s). Nueva salida: ${d.nuevaFechaSalida} (+S/ ${Number(d.costoAdicional || 0).toFixed(2)}).`,
+      `Estadía extendida +${noches} ${noches === 1 ? 'noche' : 'noches'}. Nueva salida: ${d.nuevaFechaSalida} (+S/ ${Number(d.costoAdicional || 0).toFixed(2)}).`,
       'ok',
       4800
     );
     calCache = null;
     renderReservas();
   } catch (e) {
-    if (e.message !== '401') showToast('Error de conexión al extender la estadía.', 'err');
+    if (e.message !== '401') setExtError('Error de conexión al extender la estadía.');
   } finally {
     operacionesEnCurso.delete(lockKey);
+    if (btn) { btn.disabled = false; btn.textContent = 'Confirmar extensión'; }
+  }
+}
+
+function setRmError(msg) {
+  const el = document.getElementById('rmError');
+  if (!el) return;
+  el.textContent = msg || '';
+  el.classList.toggle('visible', Boolean(msg));
+}
+
+function poblarHabitacionesManual() {
+  const tipo = document.getElementById('rmTipo')?.value || 'Simple';
+  const selHab = document.getElementById('rmHab');
+  const selHuesp = document.getElementById('rmHuespedes');
+  if (selHuesp) {
+    const maxH = tipo === 'Simple' ? 1 : 2;
+    selHuesp.innerHTML = Array.from({ length: maxH }, (_, i) => {
+      const n = i + 1;
+      return `<option value="${n}">${n} ${n === 1 ? 'huésped' : 'huéspedes'}</option>`;
+    }).join('');
+  }
+  if (!selHab) return;
+  const lista = (habitacionesActuales || []).filter(h => String(h.tipo || '').toLowerCase() === tipo.toLowerCase());
+  const opts = ['<option value="">Asignación automática disponible</option>'];
+  lista.forEach(h => {
+    const est = h.estado || 'Libre';
+    opts.push(`<option value="${escapeHtml(h.id)}">Hab. #${escapeHtml(h.id)} · Piso ${escapeHtml(h.piso || '')} (${escapeHtml(est)})</option>`);
+  });
+  selHab.innerHTML = opts.join('');
+}
+
+function actualizarResumenReservaManual() {
+  const tipo = document.getElementById('rmTipo')?.value || 'Simple';
+  const en = document.getElementById('rmEntrada')?.value || '';
+  const sa = document.getElementById('rmSalida')?.value || '';
+  const metodo = document.getElementById('rmMetodo')?.value || 'efectivo';
+  const opWrap = document.getElementById('rmOpWrap');
+  if (opWrap) opWrap.style.display = (metodo === 'yape' || metodo === 'plin') ? 'block' : 'none';
+
+  const hoyIso = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' });
+  const cbCheckin = document.getElementById('rmCheckinAhora');
+  const lblCheckin = document.getElementById('rmCheckinLabel');
+  const esHoy = en === hoyIso;
+  if (cbCheckin) {
+    if (!esHoy) cbCheckin.checked = false;
+    cbCheckin.disabled = !esHoy;
+  }
+  if (lblCheckin) lblCheckin.classList.toggle('deshabilitado', !esHoy);
+
+  let noches = 1;
+  if (en && sa && sa > en) {
+    const d1 = new Date(en + 'T00:00:00');
+    const d2 = new Date(sa + 'T00:00:00');
+    noches = Math.max(1, Math.round((d2 - d1) / 86400000));
+  }
+  const tarifa = obtenerTarifaPorTipo(tipo);
+  const total = tarifa * noches;
+  const det = document.getElementById('rmDetalleCalculo');
+  const tot = document.getElementById('rmTotalPrecio');
+  const bdg = document.getElementById('rmBadgeResumen');
+  if (det) det.textContent = `${noches} ${noches === 1 ? 'noche' : 'noches'} × S/ ${tarifa} (${tipo})`;
+  if (tot) tot.textContent = `S/ ${total.toFixed(2)}`;
+  const pagoConf = Boolean(document.getElementById('rmPagoConf')?.checked) || Boolean(cbCheckin?.checked);
+  if (bdg) {
+    bdg.textContent = cbCheckin?.checked ? 'Confirmada + Check-in' : (pagoConf ? 'Confirmada' : 'Pendiente');
+    bdg.className = 'estado ' + (pagoConf ? 'Confirmada' : 'Pendiente');
+  }
+}
+
+export function abrirModalReservaManual() {
+  const rol = getRolActual();
+  if (rol !== 'SUPERADMIN' && rol !== 'RECEPCION') {
+    showToast('Solo Recepción y Administración pueden registrar reservas manuales.', 'warn');
+    return;
+  }
+  rmDocVerificado = false;
+  setRmError('');
+  const hoyIso = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' });
+  const mananaIso = sumarDiasIso(hoyIso, 1);
+  const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+  setVal('rmTipoDoc', 'DNI');
+  setVal('rmDoc', '');
+  setVal('rmNombre', '');
+  setVal('rmTel', '');
+  setVal('rmCorreo', '');
+  setVal('rmTipo', 'Simple');
+  setVal('rmEntrada', hoyIso);
+  setVal('rmSalida', mananaIso);
+  setVal('rmMetodo', 'efectivo');
+  setVal('rmNumOp', '');
+  const inpEn = document.getElementById('rmEntrada');
+  const inpSa = document.getElementById('rmSalida');
+  if (inpEn) inpEn.min = hoyIso;
+  if (inpSa) inpSa.min = mananaIso;
+  const cbPago = document.getElementById('rmPagoConf');
+  const cbIn = document.getElementById('rmCheckinAhora');
+  if (cbPago) cbPago.checked = true;
+  if (cbIn) cbIn.checked = false;
+
+  const btnBuscar = document.getElementById('btnRmBuscarDoc');
+  if (btnBuscar) btnBuscar.style.display = 'inline-flex';
+
+  poblarHabitacionesManual();
+  actualizarResumenReservaManual();
+  document.getElementById('modalReservaManual')?.classList.add('abierto');
+  setTimeout(() => document.getElementById('rmDoc')?.focus(), 80);
+}
+
+export function cerrarModalReservaManual() {
+  setRmError('');
+  document.getElementById('modalReservaManual')?.classList.remove('abierto');
+}
+
+export async function buscarDocReservaManual() {
+  const tipo = document.getElementById('rmTipoDoc')?.value || 'DNI';
+  const doc = (document.getElementById('rmDoc')?.value || '').trim();
+  const btn = document.getElementById('btnRmBuscarDoc');
+  setRmError('');
+  if (tipo !== 'DNI' && tipo !== 'RUC') {
+    setRmError('Para Pasaporte o CE ingrese el nombre manualmente tal como figura en el documento.');
+    return;
+  }
+  const rDoc = validarDocumento(doc, tipo);
+  if (!rDoc.ok) { setRmError(rDoc.error); return; }
+
+  if (btn) { btn.disabled = true; btn.textContent = '...'; }
+  try {
+    const data = await consultarDecolectaApi(doc);
+    const inpNom = document.getElementById('rmNombre');
+    if (inpNom && data.nombreCompleto) inpNom.value = data.nombreCompleto;
+    rmDocVerificado = true;
+    showToast(`Identidad verificada: ${data.nombreCompleto}`, 'ok', 3200);
+  } catch (err) {
+    rmDocVerificado = false;
+    setRmError(err.message || 'No se pudo consultar el documento. Puede ingresar el nombre manualmente.');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Buscar'; }
+  }
+}
+
+export async function confirmarReservaManual() {
+  const lockKey = 'manual:create';
+  if (operacionesEnCurso.has(lockKey)) return;
+
+  const tipoDocumento = document.getElementById('rmTipoDoc')?.value || 'DNI';
+  const dni = (document.getElementById('rmDoc')?.value || '').trim().toUpperCase();
+  const nombre = (document.getElementById('rmNombre')?.value || '').trim();
+  const telefono = (document.getElementById('rmTel')?.value || '').trim();
+  const correo = (document.getElementById('rmCorreo')?.value || '').trim();
+  const tipoHabitacion = document.getElementById('rmTipo')?.value || 'Simple';
+  const numeroHabitacionPreferida = document.getElementById('rmHab')?.value || '';
+  const fechaEntrada = document.getElementById('rmEntrada')?.value || '';
+  const fechaSalida = document.getElementById('rmSalida')?.value || '';
+  const huespedes = parseInt(document.getElementById('rmHuespedes')?.value || '1', 10) || 1;
+  const metodoPago = document.getElementById('rmMetodo')?.value || 'efectivo';
+  const numeroOperacion = (document.getElementById('rmNumOp')?.value || '').trim();
+  const pagoConfirmado = Boolean(document.getElementById('rmPagoConf')?.checked);
+  const checkinInmediato = Boolean(document.getElementById('rmCheckinAhora')?.checked);
+
+  const vDoc = validarDocumento(dni, tipoDocumento);
+  if (!vDoc.ok) { setRmError(vDoc.error); return; }
+  const vNom = validarNombre(nombre, tipoDocumento);
+  if (!vNom.ok) { setRmError(vNom.error); return; }
+  if (telefono) {
+    const vTel = validarTelefono(telefono, tipoDocumento, false);
+    if (!vTel.ok) { setRmError(vTel.error); return; }
+  }
+  if (correo) {
+    const vCor = validarCorreo(correo);
+    if (!vCor.ok) { setRmError(vCor.error); return; }
+  }
+  if (!fechaEntrada || !fechaSalida || fechaSalida <= fechaEntrada) {
+    setRmError('La fecha de salida debe ser posterior a la fecha de llegada.');
+    return;
+  }
+
+  setRmError('');
+  operacionesEnCurso.add(lockKey);
+  const btn = document.getElementById('btnConfirmarReservaManual');
+  if (btn) { btn.disabled = true; btn.textContent = 'Registrando...'; }
+
+  try {
+    const res = await fetchAdmin(API_RESERVAS + '/api/reservas/manual', {
+      method: 'POST',
+      body: JSON.stringify({
+        tipoHabitacion,
+        nombre,
+        dni,
+        tipoDocumento,
+        documentoVerificado: rmDocVerificado,
+        correo: correo || null,
+        telefono: telefono || null,
+        fechaEntrada,
+        fechaSalida,
+        metodoPago,
+        huespedes,
+        numeroHabitacionPreferida: numeroHabitacionPreferida || null,
+        pagoConfirmado,
+        checkinInmediato,
+        numeroOperacion: numeroOperacion || null
+      })
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setRmError(d.error || 'No se pudo registrar la reserva manual.');
+      return;
+    }
+    const r = d.reserva;
+    cerrarModalReservaManual();
+    showToast(
+      `Reserva ${r.codigo} registrada (Hab. #${r.numeroHabitacion || '—'})${d.checkinInmediato ? ' con Check-in inmediato' : ''}.`,
+      'ok',
+      4800
+    );
+    calCache = null;
+    sincronizarHabitacionesDesdeServidor();
+    renderReservas();
+  } catch (e) {
+    if (e.message !== '401') setRmError('Error de conexión al registrar la reserva manual.');
+  } finally {
+    operacionesEnCurso.delete(lockKey);
+    if (btn) { btn.disabled = false; btn.textContent = 'Registrar reserva'; }
   }
 }
 
@@ -1511,5 +1818,70 @@ export function initAdminListeners() {
   document.getElementById('vlbImg')?.addEventListener('click', () => {
     vlbZoom = vlbZoom > 1.2 ? 1 : 1.8;
     aplicarTransformLightbox();
+  });
+
+  // Listeners del modal Extender Estadía
+  document.querySelectorAll('#extQuickPills .ext-pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const inp = document.getElementById('extNoches');
+      if (inp) inp.value = btn.dataset.extN || '1';
+      setExtError('');
+      actualizarVistaExtender();
+    });
+  });
+  document.getElementById('extBtnMenos')?.addEventListener('click', () => {
+    const inp = document.getElementById('extNoches');
+    if (!inp) return;
+    inp.value = String(Math.max(1, (parseInt(inp.value || '1', 10) || 1) - 1));
+    setExtError('');
+    actualizarVistaExtender();
+  });
+  document.getElementById('extBtnMas')?.addEventListener('click', () => {
+    const inp = document.getElementById('extNoches');
+    if (!inp) return;
+    inp.value = String(Math.min(30, (parseInt(inp.value || '1', 10) || 1) + 1));
+    setExtError('');
+    actualizarVistaExtender();
+  });
+  document.getElementById('extNoches')?.addEventListener('input', () => {
+    setExtError('');
+    actualizarVistaExtender();
+  });
+
+  // Listeners del modal Reserva Manual (Recepción / Superadmin)
+  document.getElementById('rmTipoDoc')?.addEventListener('change', e => {
+    rmDocVerificado = false;
+    const t = e.target.value;
+    const btnBuscar = document.getElementById('btnRmBuscarDoc');
+    if (btnBuscar) btnBuscar.style.display = (t === 'DNI' || t === 'RUC') ? 'inline-flex' : 'none';
+    const inp = document.getElementById('rmDoc');
+    if (inp) {
+      inp.placeholder = t === 'DNI' ? 'Ej: 75370571' : t === 'RUC' ? 'Ej: 20600585607' : t === 'CE' ? 'Ej: 001234567' : 'Ej: PA1234567';
+    }
+    setRmError('');
+  });
+  document.getElementById('rmDoc')?.addEventListener('input', () => { rmDocVerificado = false; setRmError(''); });
+  document.getElementById('rmTipo')?.addEventListener('change', () => {
+    poblarHabitacionesManual();
+    actualizarResumenReservaManual();
+  });
+  document.getElementById('rmEntrada')?.addEventListener('change', e => {
+    const en = e.target.value;
+    const inpSa = document.getElementById('rmSalida');
+    if (en && inpSa) {
+      const sig = sumarDiasIso(en, 1);
+      inpSa.min = sig;
+      if (!inpSa.value || inpSa.value <= en) inpSa.value = sig;
+    }
+    actualizarResumenReservaManual();
+  });
+  ['rmSalida', 'rmMetodo', 'rmPagoConf', 'rmCheckinAhora'].forEach(id => {
+    document.getElementById(id)?.addEventListener('change', () => {
+      if (id === 'rmCheckinAhora' && document.getElementById('rmCheckinAhora')?.checked) {
+        const cbP = document.getElementById('rmPagoConf');
+        if (cbP) cbP.checked = true;
+      }
+      actualizarResumenReservaManual();
+    });
   });
 }

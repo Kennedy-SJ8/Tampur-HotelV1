@@ -1,10 +1,14 @@
 package com.hoteltampur.reservas.service;
 
+import com.hoteltampur.backoffice.repository.LimpiezaDiariaRepository;
+import com.hoteltampur.pagos.model.PagoEntity;
 import com.hoteltampur.pagos.repository.PagoRepository;
+import com.hoteltampur.reservas.model.EventoQrEntity;
 import com.hoteltampur.reservas.model.Habitacion;
 import com.hoteltampur.reservas.model.HabitacionEntity;
 import com.hoteltampur.reservas.model.Reserva;
 import com.hoteltampur.reservas.model.ReservaEntity;
+import com.hoteltampur.reservas.model.ReservaManualRequest;
 import com.hoteltampur.reservas.model.ReservaRequest;
 import com.hoteltampur.reservas.repository.EventoQrRepository;
 import com.hoteltampur.reservas.repository.HabitacionRepository;
@@ -46,6 +50,7 @@ public class ReservaService {
     private final ReservaRepository reservaRepo;
     private final PagoRepository pagoRepo;
     private final EventoQrRepository eventoQrRepo;
+    private final LimpiezaDiariaRepository limpiezaRepo;
     private final DisponibilidadService disponibilidadService;
     private final ReservaValidator validator;
     private final NotificacionReservaPort notificacionPort;
@@ -60,6 +65,7 @@ public class ReservaService {
                           ReservaRepository reservaRepo,
                           PagoRepository pagoRepo,
                           EventoQrRepository eventoQrRepo,
+                          LimpiezaDiariaRepository limpiezaRepo,
                           DisponibilidadService disponibilidadService,
                           ReservaValidator validator,
                           NotificacionReservaPort notificacionPort,
@@ -68,6 +74,7 @@ public class ReservaService {
         this.reservaRepo = reservaRepo;
         this.pagoRepo = pagoRepo;
         this.eventoQrRepo = eventoQrRepo;
+        this.limpiezaRepo = limpiezaRepo;
         this.disponibilidadService = disponibilidadService;
         this.validator = validator;
         this.notificacionPort = notificacionPort;
@@ -158,6 +165,144 @@ public class ReservaService {
         notificacionPort.enviarConfirmacionReserva(record);
         log.info("Reserva creada: {} -> Hab {}", codigo, numAsignado);
         return ResponseEntity.status(HttpStatus.CREATED).body(record);
+    }
+
+    @Transactional
+    public synchronized ResponseEntity<?> crearReservaManual(ReservaManualRequest r, String operador) {
+        if (r == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Datos de reserva manual vacíos."));
+        }
+        String tipoHab = r.tipoHabitacion() == null ? "" : r.tipoHabitacion().trim();
+        String nombre = r.nombre() == null ? "" : r.nombre().trim();
+        String dni = r.dni() == null ? "" : r.dni().trim().toUpperCase();
+        String correo = (r.correo() != null && !r.correo().isBlank()) ? r.correo().trim() : null;
+        String telefono = (r.telefono() != null && !r.telefono().isBlank()) ? r.telefono().trim() : null;
+        String metodoPago = (r.metodoPago() != null && !r.metodoPago().isBlank()) ? r.metodoPago().trim().toLowerCase() : "efectivo";
+        int huespedes = (r.huespedes() != null && r.huespedes() >= 1 && r.huespedes() <= 4) ? r.huespedes() : 1;
+        String opNombre = (operador != null && !operador.isBlank()) ? operador.trim() : "admin";
+
+        ReservaRequest paraValidar = new ReservaRequest(
+                tipoHab, nombre, dni, r.tipoDocumento(), r.documentoVerificado(),
+                correo, telefono, r.fechaEntrada(), r.fechaSalida(), metodoPago,
+                huespedes, null, r.numeroHabitacionPreferida()
+        );
+        List<String> errores = validator.validar(paraValidar);
+        if (!errores.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", errores.get(0), "errores", errores));
+        }
+
+        LocalDateTime ahoraLima = LocalDateTime.now(clock);
+        LocalDate hoyLima = ahoraLima.toLocalDate();
+        boolean checkinAhora = Boolean.TRUE.equals(r.checkinInmediato());
+        if (checkinAhora && !r.fechaEntrada().equals(hoyLima)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                    "error", "El Check-in inmediato solo se permite cuando la fecha de llegada es hoy (" + hoyLima + ")."
+            ));
+        }
+
+        List<ReservaEntity> duplicadas = reservaRepo.buscarSolapamientoPorHuesped(dni, r.fechaEntrada(), r.fechaSalida());
+        if (!duplicadas.isEmpty()) {
+            ReservaEntity ex = duplicadas.get(0);
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                    "error", "Este huésped ya tiene una reserva activa (" + ex.getCodigo() + ") entre "
+                            + ex.getFechaEntrada() + " y " + ex.getFechaSalida() + "."
+            ));
+        }
+
+        String numAsignado = disponibilidadService.asignarHabitacionLibre(
+                tipoHab, r.fechaEntrada(), r.fechaSalida(), r.numeroHabitacionPreferida());
+        if (numAsignado == null) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                    "error", "No hay habitaciones disponibles de tipo " + tipoHab + " para esas fechas."
+            ));
+        }
+
+        double precioNoche = obtenerPrecioNoche(tipoHab);
+        long noches = Math.max(1, ChronoUnit.DAYS.between(r.fechaEntrada(), r.fechaSalida()));
+        double total = precioNoche * noches;
+        String codigo = generarCodigoUnico();
+        String qrToken = "TMPQR-" + UUID.randomUUID().toString().replace("-", "").toUpperCase();
+        String tipoDoc = (r.tipoDocumento() != null && !r.tipoDocumento().isBlank())
+                ? r.tipoDocumento().trim().toUpperCase()
+                : (dni.matches("^\\d{8}$") ? "DNI" : (dni.matches("^\\d{11}$") ? "RUC" : "PASAPORTE"));
+
+        boolean pagoConfirmado = Boolean.TRUE.equals(r.pagoConfirmado()) || checkinAhora;
+        String estadoReserva = pagoConfirmado ? "Confirmada" : "Pendiente";
+
+        ReservaEntity entity = new ReservaEntity(
+                codigo, tipoHab, nombre, dni, correo, telefono,
+                r.fechaEntrada(), r.fechaSalida(), (int) noches, total, estadoReserva
+        );
+        entity.setTipoDocumento(tipoDoc);
+        entity.setDocumentoVerificado(Boolean.TRUE.equals(r.documentoVerificado()));
+        entity.setMetodoPago(metodoPago);
+        entity.setHuespedes(huespedes);
+        entity.setNumeroHabitacion(numAsignado);
+        entity.setQrToken(qrToken);
+        entity.setEstadoEstadia(checkinAhora ? "CHECKED_IN" : "PENDIENTE");
+        if (checkinAhora) {
+            entity.setCheckinRealEn(ahoraLima);
+            entity.setCheckinPor(opNombre);
+        }
+
+        ReservaEntity guardada;
+        try {
+            guardada = reservaRepo.saveAndFlush(entity);
+            disponibilidadService.bloquearFechas(guardada.getFechaEntrada(), guardada.getFechaSalida(), numAsignado, codigo);
+        } catch (DataIntegrityViolationException | IllegalStateException ex) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                    "error", "La habitación seleccionada acaba de ocuparse simultáneamente. Elija otra habitación."
+            ));
+        }
+
+        String pagoId = "PAG-" + UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase();
+        String voucher = "MAN-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase();
+        PagoEntity pago = new PagoEntity(pagoId, codigo, metodoPago, pagoConfirmado ? "APROBADO" : "PENDIENTE", voucher, total);
+        if (r.numeroOperacion() != null && !r.numeroOperacion().isBlank()) {
+            pago.setNumeroOperacion(r.numeroOperacion().trim());
+        }
+        if (pagoConfirmado) {
+            pago.setVerificadoPor(opNombre);
+            pago.setVerificadoEn(ahoraLima);
+        }
+        pagoRepo.save(pago);
+
+        if (checkinAhora) {
+            habitacionRepo.findById(numAsignado.trim().toUpperCase()).ifPresent(h -> {
+                h.setEstado("Ocupada");
+                habitacionRepo.save(h);
+            });
+            String claveLimp = hoyLima + "_" + numAsignado.trim().toUpperCase();
+            limpiezaRepo.findById(claveLimp).ifPresent(item -> {
+                if (!item.isLimpiada()) {
+                    item.setEstadoFlujo("bloqueada");
+                    item.setHoraInicio(null);
+                    item.setHoraFin(null);
+                    item.setActualizadoEn(ahoraLima);
+                    limpiezaRepo.save(item);
+                }
+            });
+            EventoQrEntity evento = new EventoQrEntity(
+                    "EVQ-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(),
+                    codigo, qrToken, "CHECK_IN", nombre, dni, tipoHab, numAsignado,
+                    huespedes, opNombre, "RECEPCION_MANUAL", "Reserva manual con Check-in inmediato"
+            );
+            eventoQrRepo.save(evento);
+        }
+
+        Reserva record = guardada.toRecord();
+        if (correo != null) {
+            notificacionPort.enviarConfirmacionReserva(record);
+        }
+        log.info("Reserva MANUAL creada por {}: {} -> Hab {} (pagoConfirmado={}, checkinAhora={})",
+                opNombre, codigo, numAsignado, pagoConfirmado, checkinAhora);
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
+                "ok", true,
+                "reserva", record,
+                "pagoAprobado", pagoConfirmado,
+                "checkinInmediato", checkinAhora
+        ));
     }
 
     public List<Reserva> listarReservas() {

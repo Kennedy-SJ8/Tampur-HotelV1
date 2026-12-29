@@ -14,7 +14,7 @@
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-<link rel="stylesheet" href="css/styles.css?v=20261229d">
+<link rel="stylesheet" href="css/styles.css?v=20261229e">
 </head>
 <body>
 
@@ -846,6 +846,174 @@
   </div>
 </div>
 
+<!-- ======================= MODAL EXTENDER ESTADÍA (RECEPCIÓN / ADMIN) ======================= -->
+<div class="modal" id="modalExtenderEstadia" onclick="if(event.target===this)cerrarModalExtender()">
+  <div class="caja caja-extender">
+    <button class="cerrar" type="button" onclick="cerrarModalExtender()" aria-label="Cerrar">&times;</button>
+    <span class="modal-kicker">Extensión de Estadía · Recepción</span>
+    <h3 id="extTitulo">Extender estadía</h3>
+    <p class="sub" id="extSubtitulo">Agregue noches adicionales con verificación automática de disponibilidad.</p>
+
+    <div class="qr-alert warn" id="extVencidoAlert" style="display:none;margin-bottom:14px;"></div>
+
+    <div class="campo-form" style="margin-bottom:14px;">
+      <label>Selección rápida de noches adicionales</label>
+      <div class="ext-quick-pills" id="extQuickPills">
+        <button type="button" class="ext-pill" data-ext-n="1">+1 noche</button>
+        <button type="button" class="ext-pill" data-ext-n="2">+2 noches</button>
+        <button type="button" class="ext-pill" data-ext-n="3">+3 noches</button>
+        <button type="button" class="ext-pill" data-ext-n="5">+5 noches</button>
+        <button type="button" class="ext-pill" data-ext-n="7">+7 noches</button>
+      </div>
+    </div>
+
+    <div class="campo-form" style="margin-bottom:16px;">
+      <label for="extNoches">Cantidad exacta de noches adicionales (1 a 30)</label>
+      <div class="ext-stepper">
+        <button type="button" class="ext-step-btn" id="extBtnMenos" aria-label="Restar noche">−</button>
+        <input type="number" id="extNoches" min="1" max="30" value="1" inputmode="numeric">
+        <button type="button" class="ext-step-btn" id="extBtnMas" aria-label="Sumar noche">+</button>
+      </div>
+    </div>
+
+    <div class="ext-preview-card">
+      <div class="ext-preview-row"><span>Salida actual</span><b id="extSalidaActual">—</b></div>
+      <div class="ext-preview-row"><span>Nueva fecha de salida</span><b id="extNuevaSalida" style="color:var(--cobre);">—</b></div>
+      <div class="ext-preview-row"><span>Costo adicional</span><b id="extCostoAdic">+ S/ 0.00</b></div>
+      <div class="ext-preview-row ext-preview-total"><span>Nuevo total de la reserva</span><b id="extNuevoTotal">S/ 0.00</b></div>
+    </div>
+
+    <div class="admin-error" id="extError" style="margin-top:12px;"></div>
+
+    <div class="ext-modal-actions">
+      <button type="button" class="btn-sm btn-eliminar" onclick="cerrarModalExtender()">Cancelar</button>
+      <button type="button" class="btn btn-primario" id="btnConfirmarExtender" onclick="confirmarExtensionModal()">Confirmar extensión</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= MODAL RESERVA MANUAL (SOLO RECEPCIÓN Y SUPERADMIN) ======================= -->
+<div class="modal" id="modalReservaManual" onclick="if(event.target===this)cerrarModalReservaManual()">
+  <div class="caja caja-manual">
+    <button class="cerrar" type="button" onclick="cerrarModalReservaManual()" aria-label="Cerrar">&times;</button>
+    <span class="modal-kicker">Registro Directo · Recepción</span>
+    <h3>Nueva reserva manual</h3>
+    <p class="sub">Registre un huésped presencial o telefónico con disponibilidad y cobro en vivo.</p>
+
+    <div class="fila">
+      <div class="campo-form">
+        <label for="rmTipoDoc">Tipo de documento</label>
+        <select id="rmTipoDoc">
+          <option value="DNI">DNI · Perú (8 dígitos)</option>
+          <option value="RUC">RUC · Empresa (11 dígitos)</option>
+          <option value="PASAPORTE">Pasaporte · Extranjero</option>
+          <option value="CE">Carnet de Extranjería (CE)</option>
+        </select>
+      </div>
+      <div class="campo-form">
+        <label for="rmDoc">N° Documento</label>
+        <div class="rm-doc-row">
+          <input type="text" id="rmDoc" placeholder="Ej: 75370571" maxlength="15" autocomplete="off">
+          <button type="button" class="btn-sm btn-confirmar" id="btnRmBuscarDoc" onclick="buscarDocReservaManual()">Buscar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="campo-form">
+      <label for="rmNombre">Nombre completo / Razón social</label>
+      <input type="text" id="rmNombre" placeholder="Nombre del huésped o empresa" maxlength="120" autocomplete="off">
+    </div>
+
+    <div class="fila">
+      <div class="campo-form">
+        <label for="rmTel">Teléfono / WhatsApp (opcional)</label>
+        <input type="tel" id="rmTel" placeholder="943 370 504 o +código" maxlength="20" autocomplete="off">
+      </div>
+      <div class="campo-form">
+        <label for="rmCorreo">Correo electrónico (opcional)</label>
+        <input type="email" id="rmCorreo" placeholder="huesped@correo.com" maxlength="100" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="fila">
+      <div class="campo-form">
+        <label for="rmTipo">Categoría de habitación</label>
+        <select id="rmTipo">
+          <option value="Simple">Simple</option>
+          <option value="Matrimonial">Matrimonial</option>
+          <option value="Queen">Queen</option>
+          <option value="King">King</option>
+        </select>
+      </div>
+      <div class="campo-form">
+        <label for="rmHab">Habitación (opcional)</label>
+        <select id="rmHab">
+          <option value="">Asignación automática disponible</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="fila rm-fila-3">
+      <div class="campo-form">
+        <label for="rmEntrada">Fecha de llegada</label>
+        <input type="date" id="rmEntrada">
+      </div>
+      <div class="campo-form">
+        <label for="rmSalida">Fecha de salida</label>
+        <input type="date" id="rmSalida">
+      </div>
+      <div class="campo-form">
+        <label for="rmHuespedes">Huéspedes</label>
+        <select id="rmHuespedes">
+          <option value="1">1 huésped</option>
+          <option value="2">2 huéspedes</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="fila">
+      <div class="campo-form">
+        <label for="rmMetodo">Método de pago</label>
+        <select id="rmMetodo">
+          <option value="efectivo">Efectivo en recepción</option>
+          <option value="yape">Yape (920 755 995)</option>
+          <option value="plin">Plin (920 755 995)</option>
+        </select>
+      </div>
+      <div class="campo-form" id="rmOpWrap" style="display:none;">
+        <label for="rmNumOp">N° Operación Yape/Plin (opcional)</label>
+        <input type="text" id="rmNumOp" placeholder="Ej: 849201" maxlength="32" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="rm-checks">
+      <label class="rm-check-item" for="rmPagoConf">
+        <input type="checkbox" id="rmPagoConf" checked>
+        <span><b>Confirmar pago recibido ahora</b><small>Marca la reserva como Confirmada y registra el ingreso en Caja.</small></span>
+      </label>
+      <label class="rm-check-item" for="rmCheckinAhora" id="rmCheckinLabel">
+        <input type="checkbox" id="rmCheckinAhora">
+        <span><b>Registrar Check-in inmediato</b><small>Solo si la llegada es hoy: marca la habitación como Ocupada y bloquea limpieza.</small></span>
+      </label>
+    </div>
+
+    <div class="rm-total-bar">
+      <div>
+        <small id="rmDetalleCalculo">1 noche · Tarifa estándar</small>
+        <b id="rmTotalPrecio">S/ 60.00</b>
+      </div>
+      <span class="estado Confirmada" id="rmBadgeResumen">Confirmada</span>
+    </div>
+
+    <div class="admin-error" id="rmError" style="margin-top:12px;"></div>
+
+    <div class="ext-modal-actions">
+      <button type="button" class="btn-sm btn-eliminar" onclick="cerrarModalReservaManual()">Cancelar</button>
+      <button type="button" class="btn btn-primario" id="btnConfirmarReservaManual" onclick="confirmarReservaManual()">Registrar reserva</button>
+    </div>
+  </div>
+</div>
+
 <!-- ======================= MODAL LEGAL (TÉRMINOS, PRIVACIDAD, CANCELACIÓN, COOKIES, RECLAMACIONES) ======================= -->
 <div class="modal" id="modalLegal" onclick="if(event.target===this)cerrarLegal()">
   <div class="caja caja-legal">
@@ -1086,9 +1254,9 @@
   </div>
 </div>
 
-<script src="js/config.js?v=20261229d"></script>
-<script src="js/i18n.js?v=20261229d"></script>
-<script type="module" src="js/main.js?v=20261229d"></script>
+<script src="js/config.js?v=20261229e"></script>
+<script src="js/i18n.js?v=20261229e"></script>
+<script type="module" src="js/main.js?v=20261229e"></script>
 
 <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
 <script>

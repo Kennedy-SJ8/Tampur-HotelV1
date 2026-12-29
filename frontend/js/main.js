@@ -48,6 +48,11 @@ import {
   zoomLightbox,
   resetLightbox,
   rotarLightbox,
+  cerrarModalExtender,
+  confirmarExtensionModal,
+  cerrarModalReservaManual,
+  buscarDocReservaManual,
+  confirmarReservaManual,
   initAdminListeners
 } from './ui/adminDashboard.js';
 import {
@@ -97,6 +102,11 @@ Object.assign(window, {
   zoomLightbox,
   resetLightbox,
   rotarLightbox,
+  cerrarModalExtender,
+  confirmarExtensionModal,
+  cerrarModalReservaManual,
+  buscarDocReservaManual,
+  confirmarReservaManual,
   abrirLegal,
   cerrarLegal,
   cambiarTabLegal,
@@ -264,6 +274,8 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (document.getElementById('voucherLightbox')?.classList.contains('abierto')) cerrarLightboxVoucher();
   else if (document.getElementById('modalLegal')?.classList.contains('abierto')) cerrarLegal();
+  else if (document.getElementById('modalExtenderEstadia')?.classList.contains('abierto')) cerrarModalExtender();
+  else if (document.getElementById('modalReservaManual')?.classList.contains('abierto')) cerrarModalReservaManual();
   else if (document.getElementById('modalVoucherAdmin')?.classList.contains('abierto')) cerrarModalVoucher();
   else if (document.getElementById('modalPaseQr')?.classList.contains('abierto')) cerrarModalPase();
   else if (navEl?.classList.contains('abierto')) setNavAbierto(false);

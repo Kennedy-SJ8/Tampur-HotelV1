@@ -5227,3 +5227,202 @@ body.tema-oscuro .btn-checkout-dir { color: #fda4af; }
   text-decoration: none;
 }
 body.tema-oscuro .btn-wa-huesped { color: #86efac; }
+
+/* Modales administrativos: Extender Estadía y Reserva Manual */
+#modalExtenderEstadia,
+#modalReservaManual {
+  z-index: 145;
+}
+.modal .caja.caja-extender {
+  width: min(500px, 95vw);
+  padding: 28px 26px 24px;
+}
+.modal .caja.caja-manual {
+  width: min(650px, 96vw);
+  max-height: 92dvh;
+  padding: 28px 26px 24px;
+}
+.ext-quick-pills {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.ext-pill {
+  padding: 9px 6px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-base);
+  color: var(--text-main);
+  font-size: 0.78rem;
+  font-weight: 700;
+  transition: all 0.18s ease;
+}
+.ext-pill:hover {
+  border-color: var(--cobre);
+  color: var(--cobre);
+}
+.ext-pill.activo {
+  background: var(--forest-deep);
+  border-color: var(--forest-deep);
+  color: #ffffff;
+}
+body.tema-oscuro .ext-pill.activo {
+  background: var(--cobre-grad);
+  border-color: transparent;
+}
+.ext-stepper {
+  display: grid;
+  grid-template-columns: 48px 1fr 48px;
+  gap: 10px;
+  align-items: center;
+}
+.ext-stepper input {
+  text-align: center;
+  font-size: 1.15rem;
+  font-weight: 800;
+  padding: 11px 12px;
+}
+.ext-step-btn {
+  height: 46px;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-main);
+  font-size: 1.35rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  transition: all 0.18s ease;
+}
+.ext-step-btn:hover {
+  border-color: var(--cobre);
+  color: var(--cobre);
+}
+.ext-preview-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ext-preview-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.ext-preview-row b {
+  color: var(--text-main);
+  font-size: 0.9rem;
+}
+.ext-preview-total {
+  padding-top: 8px;
+  margin-top: 2px;
+  border-top: 1px dashed var(--border-subtle);
+}
+.ext-preview-total b {
+  font-size: 1.08rem;
+  color: var(--cobre);
+}
+.ext-modal-actions {
+  display: grid;
+  grid-template-columns: 0.8fr 1.2fr;
+  gap: 10px;
+  margin-top: 18px;
+  align-items: center;
+}
+.ext-modal-actions .btn-sm {
+  height: 48px;
+  border-radius: 999px;
+  font-size: 0.86rem;
+}
+.ext-modal-actions .btn {
+  height: 48px;
+  padding: 0 20px;
+}
+.rm-doc-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+.rm-fila-3 {
+  grid-template-columns: 1fr 1fr 0.85fr;
+}
+.rm-checks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.rm-check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  cursor: pointer;
+}
+.rm-check-item.deshabilitado {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+.rm-check-item input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--cobre);
+  flex: none;
+}
+.rm-check-item b {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--text-main);
+}
+.rm-check-item small {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+  margin-top: 2px;
+}
+.rm-total-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+  border-radius: 16px;
+  background: var(--cobre-soft);
+  border: 1px solid rgba(5, 150, 105, 0.28);
+}
+.rm-total-bar small {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.rm-total-bar b {
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: var(--text-main);
+}
+.btn-manual-res {
+  background: var(--forest-deep);
+  color: #ffffff !important;
+  border-color: var(--forest-deep);
+}
+body.tema-oscuro .btn-manual-res {
+  background: var(--cobre-grad);
+  border-color: transparent;
+}
+@media (max-width: 640px) {
+  .ext-quick-pills { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rm-fila-3, .rm-checks, .ext-modal-actions { grid-template-columns: 1fr; }
+  .modal .caja.caja-extender, .modal .caja.caja-manual { padding: 22px 16px; }
+}

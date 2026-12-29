@@ -4,6 +4,7 @@ import com.hoteltampur.backoffice.service.AuditLogService;
 import com.hoteltampur.reservas.model.Habitacion;
 import com.hoteltampur.reservas.model.HabitacionEntity;
 import com.hoteltampur.reservas.model.Reserva;
+import com.hoteltampur.reservas.model.ReservaManualRequest;
 import com.hoteltampur.reservas.model.ReservaRequest;
 import com.hoteltampur.reservas.service.CheckoutAlertaScheduler;
 import com.hoteltampur.reservas.service.DisponibilidadService;
@@ -57,6 +58,20 @@ public class ReservasController {
     @PostMapping("/reservas")
     public ResponseEntity<?> crearReserva(@Valid @RequestBody ReservaRequest r) {
         return reservaService.crearReserva(r);
+    }
+
+    @PostMapping("/reservas/manual")
+    @PreAuthorize("hasAnyRole('SUPERADMIN', 'RECEPCION')")
+    public ResponseEntity<?> crearReservaManual(@RequestBody ReservaManualRequest r,
+                                                HttpServletRequest req) {
+        String operador = req.getAttribute("adminUsuario") != null
+                ? req.getAttribute("adminUsuario").toString() : "admin";
+        ResponseEntity<?> res = reservaService.crearReservaManual(r, operador);
+        if (res.getStatusCode().is2xxSuccessful()) {
+            auditLogService.registrarActual("RESERVA_MANUAL", "reservas/manual",
+                    "Registrada por " + operador + " (" + (r != null ? r.nombre() : "") + ")", req.getRemoteAddr());
+        }
+        return res;
     }
 
     @GetMapping("/reservas")
