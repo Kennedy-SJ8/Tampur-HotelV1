@@ -18,8 +18,10 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -130,10 +132,36 @@ public class CheckoutAlertaCorreoService implements NotificacionCheckoutPort {
             digitos = "51" + digitos;
         }
         if (digitos.length() < 8) return "";
-        String msg = "Hola " + r.getNombre() + ", le saludamos de Recepción de Hotel Támpur. "
-                + "Le recordamos que su estadía en " + hab + " (reserva " + r.getCodigo()
-                + ") finaliza hoy (" + r.getFechaSalida() + "). "
-                + "¿Podría confirmarnos si desocupará la habitación o si desea quedarse días adicionales?";
+
+        LocalDate hoy = LocalDate.now(clock);
+        String estadoSalida;
+        if (r.getFechaSalida() != null && r.getFechaSalida().isBefore(hoy)) {
+            long dias = Math.max(1, ChronoUnit.DAYS.between(r.getFechaSalida(), hoy));
+            estadoSalida = "Salida programada: " + r.getFechaSalida()
+                    + " (vencida hace " + dias + (dias == 1 ? " día)" : " días)");
+        } else if (r.getFechaSalida() != null && r.getFechaSalida().equals(hoy)) {
+            estadoSalida = "Salida programada: HOY (" + r.getFechaSalida() + ")";
+        } else {
+            estadoSalida = "Salida programada: " + r.getFechaSalida();
+        }
+
+        String tipoDoc = (r.getTipoDocumento() != null && !r.getTipoDocumento().isBlank()) ? r.getTipoDocumento() : "DNI";
+        String metodo = (r.getMetodoPago() != null && !r.getMetodoPago().isBlank()) ? r.getMetodoPago().toUpperCase() : "EFECTIVO";
+        String habDetalle = (r.getNumeroHabitacion() != null && !r.getNumeroHabitacion().isBlank())
+                ? r.getTipoHabitacion() + " · Hab. #" + r.getNumeroHabitacion()
+                : hab;
+        String nochesTxt = r.getNoches() + (r.getNoches() == 1 ? " noche" : " noches");
+
+        String msg = "Hola *" + r.getNombre() + "*, le saludamos de Recepción de *Hotel Támpur*.\n\n"
+                + "Le escribimos respecto a su estadía con el siguiente detalle:\n"
+                + "• *Reserva:* " + r.getCodigo() + "\n"
+                + "• *Huésped:* " + r.getNombre() + " (" + tipoDoc + ": " + r.getDni() + ")\n"
+                + "• *Habitación:* " + habDetalle + "\n"
+                + "• *Ingreso:* " + r.getFechaEntrada() + "\n"
+                + "• *" + estadoSalida + "*\n"
+                + "• *Estadía:* " + nochesTxt + " · *Total:* S/ " + String.format(Locale.US, "%.2f", r.getTotal()) + " (" + metodo + ")\n\n"
+                + "¿Podría confirmarnos si ya desocupará la habitación o si desea *extender su estadía por días adicionales*? "
+                + "Quedamos atentos para coordinarlo de inmediato. ¡Muchas gracias!";
         return "https://wa.me/" + digitos + "?text=" + URLEncoder.encode(msg, StandardCharsets.UTF_8);
     }
 

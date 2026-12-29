@@ -758,12 +758,41 @@ function construirUrlWhatsappCheckout(r, vencido) {
     digitos = '51' + digitos;
   }
   if (digitos.length < 8) return '';
-  const hab = r.numeroHabitacion ? `Hab. #${r.numeroHabitacion}` : (r.tipoHabitacion || 'su habitación');
-  const estadoTxt = vencido
-    ? `su estadía en ${hab} (reserva ${r.codigo}) venció el ${r.fechaSalida}`
-    : `su estadía en ${hab} (reserva ${r.codigo}) finaliza hoy (${r.fechaSalida})`;
-  const msg = `Hola ${r.nombre}, le saludamos de Recepción de Hotel Támpur. Le informamos que ${estadoTxt}. ¿Podría confirmarnos si ya desocupará la habitación o si desea extender su estadía por días adicionales?`;
-  return `https://wa.me/${digitos}?text=${encodeURIComponent(msg)}`;
+
+  const hoyIso = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' });
+  const hab = r.numeroHabitacion
+    ? `${r.tipoHabitacion || 'Habitación'} · Hab. #${r.numeroHabitacion}`
+    : (r.tipoHabitacion || 'Habitación asignada');
+  const nochesNum = Number(r.noches || 1);
+  const nochesTxt = `${nochesNum} ${nochesNum === 1 ? 'noche' : 'noches'}`;
+  const totalTxt = `S/ ${Number(r.total || 0).toFixed(2)}`;
+  const metodoTxt = String(r.metodoPago || 'efectivo').toUpperCase();
+  const docTxt = `${r.tipoDocumento || 'DNI'}: ${r.dni || '—'}`;
+
+  let estadoSalida = `Salida programada: ${r.fechaSalida}`;
+  if (vencido && r.fechaSalida) {
+    const fSal = new Date(r.fechaSalida + 'T00:00:00');
+    const fHoy = new Date(hoyIso + 'T00:00:00');
+    const dias = Math.max(1, Math.round((fHoy - fSal) / 86400000));
+    estadoSalida = `Salida programada: ${r.fechaSalida} (vencida hace ${dias} ${dias === 1 ? 'día' : 'días'})`;
+  } else if (r.fechaSalida === hoyIso) {
+    estadoSalida = `Salida programada: HOY (${r.fechaSalida})`;
+  }
+
+  const lineas = [
+    `Hola *${r.nombre}*, le saludamos de Recepción de *Hotel Támpur*.`,
+    '',
+    'Le escribimos respecto a su estadía con el siguiente detalle:',
+    `• *Reserva:* ${r.codigo}`,
+    `• *Huésped:* ${r.nombre} (${docTxt})`,
+    `• *Habitación:* ${hab}`,
+    `• *Ingreso:* ${r.fechaEntrada}`,
+    `• *${estadoSalida}*`,
+    `• *Estadía:* ${nochesTxt} · *Total:* ${totalTxt} (${metodoTxt})`,
+    '',
+    '¿Podría confirmarnos si ya desocupará la habitación o si desea *extender su estadía por días adicionales*? Quedamos atentos para coordinarlo de inmediato. ¡Muchas gracias!'
+  ];
+  return `https://wa.me/${digitos}?text=${encodeURIComponent(lineas.join('\n'))}`;
 }
 
 async function registrarCheckoutDirectoAdmin(codigo) {
