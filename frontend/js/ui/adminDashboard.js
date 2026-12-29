@@ -241,6 +241,15 @@ export function salirAdmin() {
   }
   setAdminSession(null);
   cerrarAdmin();
+
+  // Llevar siempre directo al inicio (cabecera / hero), nunca abajo en el footer
+  if (window.location.hash && window.location.hash !== '#inicio') {
+    try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
+  }
+  document.documentElement.scrollTop = 0;
+  document.body.scrollTop = 0;
+  try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch (e) { window.scrollTo(0, 0); }
+  document.getElementById('header')?.classList.remove('scrolled');
 }
 
 export function cambiarTab(tab) {
