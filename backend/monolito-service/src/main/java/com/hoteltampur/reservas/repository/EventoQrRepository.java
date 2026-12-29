@@ -11,6 +11,7 @@ import java.util.List;
 public interface EventoQrRepository extends JpaRepository<EventoQrEntity, String> {
     List<EventoQrEntity> findTop200ByOrderByCreadoEnDesc();
     List<EventoQrEntity> findByCodigoReservaOrderByCreadoEnAsc(String codigoReserva);
+    void deleteByCodigoReservaIgnoreCase(String codigoReserva);
     long countByTipoEvento(String tipoEvento);
     long countByTipoEventoAndCreadoEnBetween(String tipoEvento, LocalDateTime inicio, LocalDateTime fin);
 }

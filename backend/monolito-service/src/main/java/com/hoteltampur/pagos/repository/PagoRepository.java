@@ -10,6 +10,7 @@ import java.util.Optional;
 @Repository
 public interface PagoRepository extends JpaRepository<PagoEntity, String> {
     Optional<PagoEntity> findTopByCodigoReservaIgnoreCaseOrderByCreadoEnDesc(String codigoReserva);
+    void deleteByCodigoReservaIgnoreCase(String codigoReserva);
     List<PagoEntity> findByEstadoIgnoreCaseOrderByCreadoEnDesc(String estado);
     List<PagoEntity> findTop100ByOrderByCreadoEnDesc();
 }

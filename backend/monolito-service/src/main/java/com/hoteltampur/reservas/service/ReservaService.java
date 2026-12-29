@@ -6,6 +6,7 @@ import com.hoteltampur.reservas.model.HabitacionEntity;
 import com.hoteltampur.reservas.model.Reserva;
 import com.hoteltampur.reservas.model.ReservaEntity;
 import com.hoteltampur.reservas.model.ReservaRequest;
+import com.hoteltampur.reservas.repository.EventoQrRepository;
 import com.hoteltampur.reservas.repository.HabitacionRepository;
 import com.hoteltampur.reservas.repository.ReservaRepository;
 import com.hoteltampur.shared.port.NotificacionReservaPort;
@@ -44,6 +45,7 @@ public class ReservaService {
     private final HabitacionRepository habitacionRepo;
     private final ReservaRepository reservaRepo;
     private final PagoRepository pagoRepo;
+    private final EventoQrRepository eventoQrRepo;
     private final DisponibilidadService disponibilidadService;
     private final ReservaValidator validator;
     private final NotificacionReservaPort notificacionPort;
@@ -57,6 +59,7 @@ public class ReservaService {
     public ReservaService(HabitacionRepository habitacionRepo,
                           ReservaRepository reservaRepo,
                           PagoRepository pagoRepo,
+                          EventoQrRepository eventoQrRepo,
                           DisponibilidadService disponibilidadService,
                           ReservaValidator validator,
                           NotificacionReservaPort notificacionPort,
@@ -64,6 +67,7 @@ public class ReservaService {
         this.habitacionRepo = habitacionRepo;
         this.reservaRepo = reservaRepo;
         this.pagoRepo = pagoRepo;
+        this.eventoQrRepo = eventoQrRepo;
         this.disponibilidadService = disponibilidadService;
         this.validator = validator;
         this.notificacionPort = notificacionPort;
@@ -337,9 +341,30 @@ public class ReservaService {
     public boolean eliminarReserva(String codigo) {
         Optional<ReservaEntity> opt = reservaRepo.findByCodigoIgnoreCase(codigo);
         if (opt.isEmpty()) return false;
-        String idReal = opt.get().getCodigo();
+        ReservaEntity entidad = opt.get();
+        String idReal = entidad.getCodigo();
+        String numHab = entidad.getNumeroHabitacion();
+
         disponibilidadService.liberarFechasDeReserva(idReal);
+        eventoQrRepo.deleteByCodigoReservaIgnoreCase(idReal);
+        pagoRepo.deleteByCodigoReservaIgnoreCase(idReal);
         reservaRepo.deleteById(idReal);
+
+        // Si la habitación quedó Ocupada o en Limpieza sin otro huésped alojado, devolverla a Libre
+        if (numHab != null && !numHab.isBlank()) {
+            boolean otroAlojadoEnHab = reservaRepo.findByEstadoEstadia("CHECKED_IN").stream()
+                    .anyMatch(r -> !idReal.equalsIgnoreCase(r.getCodigo())
+                            && !"Cancelada".equalsIgnoreCase(r.getEstado())
+                            && numHab.equalsIgnoreCase(r.getNumeroHabitacion()));
+            if (!otroAlojadoEnHab) {
+                habitacionRepo.findById(numHab.trim().toUpperCase()).ifPresent(h -> {
+                    if ("Ocupada".equalsIgnoreCase(h.getEstado()) || "Limpieza".equalsIgnoreCase(h.getEstado())) {
+                        h.setEstado("Libre");
+                        habitacionRepo.save(h);
+                    }
+                });
+            }
+        }
         return true;
     }
 
