@@ -2,7 +2,7 @@
 
 import { API_RESERVAS, API_BACKOFFICE, fetchAdmin, fetchWithTimeout, getAdminToken, getAdminRefreshToken, getAdminProfile, setAdminSession, setOnUnauthorized } from '../core/apiClient.js';
 import { escapeHtml, formatearFechaHora, construirQrPayload, badgeEstadoEstadia, showToast, svgIcon, confirmarAccionModal } from '../core/utils.js';
-import { validarDocumento, validarNombre, validarTelefono, validarCorreo } from '../core/validators.js';
+import { validarDocumento, validarNombre, validarTelefono, validarCorreo, validarRangoFechas, validarNumeroOperacion } from '../core/validators.js';
 import { consultarDecolectaApi } from '../services/decolectaService.js';
 import { TARIFAS, habitacionesActuales, getHabitacionesLocalAdmin, setHabitacionesLocalAdmin, cargarTarifasLocales, sincronizarHabitacionesDesdeServidor } from '../services/hotelCatalog.js';
 import { createFloorPlanController } from './floorPlanView.js';
@@ -993,6 +993,117 @@ function setRmError(msg) {
   el.classList.toggle('visible', Boolean(msg));
 }
 
+function setRmCampoEstado(inputId, errId, msg, ok) {
+  const inp = document.getElementById(inputId);
+  const err = document.getElementById(errId);
+  if (err) err.textContent = msg || '';
+  if (inp) {
+    inp.classList.remove('input-ok', 'input-err');
+    if (msg && !ok) inp.classList.add('input-err');
+    else if (!msg && ok === true) inp.classList.add('input-ok');
+  }
+}
+
+function limpiarErroresReservaManual() {
+  setRmError('');
+  [
+    ['rmTipoDoc', 'errRmTipoDoc'],
+    ['rmDoc', 'errRmDoc'],
+    ['rmNombre', 'errRmNombre'],
+    ['rmTel', 'errRmTel'],
+    ['rmCorreo', 'errRmCorreo'],
+    ['rmTipo', 'errRmTipo'],
+    ['rmHab', 'errRmHab'],
+    ['rmEntrada', 'errRmEntrada'],
+    ['rmSalida', 'errRmSalida'],
+    ['rmHuespedes', 'errRmHuespedes'],
+    ['rmMetodo', 'errRmMetodo'],
+    ['rmNumOp', 'errRmNumOp']
+  ].forEach(([i, e]) => setRmCampoEstado(i, e, '', undefined));
+}
+
+function valRmDoc() {
+  const tipo = document.getElementById('rmTipoDoc')?.value || 'DNI';
+  const val = (document.getElementById('rmDoc')?.value || '').trim();
+  const r = validarDocumento(val, tipo);
+  setRmCampoEstado('rmDoc', 'errRmDoc', r.error, r.ok);
+  return r.ok;
+}
+
+function valRmNombre() {
+  const tipo = document.getElementById('rmTipoDoc')?.value || 'DNI';
+  const val = (document.getElementById('rmNombre')?.value || '').trim();
+  const r = validarNombre(val, tipo);
+  setRmCampoEstado('rmNombre', 'errRmNombre', r.error, r.ok);
+  return r.ok;
+}
+
+function valRmTel() {
+  const tipo = document.getElementById('rmTipoDoc')?.value || 'DNI';
+  const val = (document.getElementById('rmTel')?.value || '').trim();
+  const r = validarTelefono(val, tipo, true);
+  setRmCampoEstado('rmTel', 'errRmTel', r.error, r.ok);
+  return r.ok;
+}
+
+function valRmCorreo() {
+  const val = (document.getElementById('rmCorreo')?.value || '').trim();
+  const r = validarCorreo(val);
+  setRmCampoEstado('rmCorreo', 'errRmCorreo', r.error, r.ok);
+  return r.ok;
+}
+
+function valRmFechas() {
+  const en = document.getElementById('rmEntrada')?.value || '';
+  const sa = document.getElementById('rmSalida')?.value || '';
+  const r = validarRangoFechas(en, sa);
+  setRmCampoEstado('rmEntrada', 'errRmEntrada', r.errEntrada, !r.errEntrada);
+  setRmCampoEstado('rmSalida', 'errRmSalida', r.errSalida, !r.errSalida);
+  return r.ok;
+}
+
+function valRmHabitacion() {
+  const sel = document.getElementById('rmHab');
+  const num = sel?.value || '';
+  if (!num) {
+    setRmCampoEstado('rmHab', 'errRmHab', '', undefined);
+    return true;
+  }
+  const hab = (habitacionesActuales || []).find(h => String(h.id) === String(num));
+  const checkinAhora = Boolean(document.getElementById('rmCheckinAhora')?.checked);
+  if (hab && String(hab.estado || '').toLowerCase() === 'mantenimiento') {
+    setRmCampoEstado('rmHab', 'errRmHab', `La habitación #${num} está en Mantenimiento. Elija otra habitación.`, false);
+    return false;
+  }
+  if (hab && checkinAhora && String(hab.estado || '').toLowerCase() !== 'libre') {
+    setRmCampoEstado('rmHab', 'errRmHab', `La habitación #${num} está ${hab.estado}. Para Check-in inmediato elija una Libre o Asignación automática.`, false);
+    return false;
+  }
+  setRmCampoEstado('rmHab', 'errRmHab', '', true);
+  return true;
+}
+
+function valRmNumOp() {
+  const metodo = document.getElementById('rmMetodo')?.value || 'efectivo';
+  if (metodo !== 'yape' && metodo !== 'plin') {
+    setRmCampoEstado('rmNumOp', 'errRmNumOp', '', undefined);
+    return true;
+  }
+  const val = (document.getElementById('rmNumOp')?.value || '').trim();
+  const pagoConf = Boolean(document.getElementById('rmPagoConf')?.checked) || Boolean(document.getElementById('rmCheckinAhora')?.checked);
+  if (pagoConf && !val) {
+    setRmCampoEstado('rmNumOp', 'errRmNumOp', `Ingrese el N° de operación de ${metodo.toUpperCase()} para confirmar el pago.`, false);
+    return false;
+  }
+  if (!val) {
+    setRmCampoEstado('rmNumOp', 'errRmNumOp', '', undefined);
+    return true;
+  }
+  const r = validarNumeroOperacion(val);
+  setRmCampoEstado('rmNumOp', 'errRmNumOp', r.error, r.ok);
+  return r.ok;
+}
+
 function poblarHabitacionesManual() {
   const tipo = document.getElementById('rmTipo')?.value || 'Simple';
   const selHab = document.getElementById('rmHab');
@@ -1059,7 +1170,7 @@ export function abrirModalReservaManual() {
     return;
   }
   rmDocVerificado = false;
-  setRmError('');
+  limpiarErroresReservaManual();
   const hoyIso = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' });
   const mananaIso = sumarDiasIso(hoyIso, 1);
   const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
@@ -1092,7 +1203,7 @@ export function abrirModalReservaManual() {
 }
 
 export function cerrarModalReservaManual() {
-  setRmError('');
+  limpiarErroresReservaManual();
   document.getElementById('modalReservaManual')?.classList.remove('abierto');
 }
 
@@ -1102,22 +1213,24 @@ export async function buscarDocReservaManual() {
   const btn = document.getElementById('btnRmBuscarDoc');
   setRmError('');
   if (tipo !== 'DNI' && tipo !== 'RUC') {
-    setRmError('Para Pasaporte o CE ingrese el nombre manualmente tal como figura en el documento.');
+    setRmCampoEstado('rmDoc', 'errRmDoc', 'Para Pasaporte o CE ingrese el nombre manualmente tal como figura en el documento.', false);
     return;
   }
-  const rDoc = validarDocumento(doc, tipo);
-  if (!rDoc.ok) { setRmError(rDoc.error); return; }
+  if (!valRmDoc()) return;
 
   if (btn) { btn.disabled = true; btn.textContent = '...'; }
   try {
     const data = await consultarDecolectaApi(doc);
     const inpNom = document.getElementById('rmNombre');
-    if (inpNom && data.nombreCompleto) inpNom.value = data.nombreCompleto;
+    if (inpNom && data.nombreCompleto) {
+      inpNom.value = data.nombreCompleto;
+      valRmNombre();
+    }
     rmDocVerificado = true;
     showToast(`Identidad verificada: ${data.nombreCompleto}`, 'ok', 3200);
   } catch (err) {
     rmDocVerificado = false;
-    setRmError(err.message || 'No se pudo consultar el documento. Puede ingresar el nombre manualmente.');
+    setRmCampoEstado('rmDoc', 'errRmDoc', err.message || 'No se pudo consultar el documento. Puede ingresar el nombre manualmente.', false);
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = 'Buscar'; }
   }
@@ -1142,20 +1255,20 @@ export async function confirmarReservaManual() {
   const pagoConfirmado = Boolean(document.getElementById('rmPagoConf')?.checked);
   const checkinInmediato = Boolean(document.getElementById('rmCheckinAhora')?.checked);
 
-  const vDoc = validarDocumento(dni, tipoDocumento);
-  if (!vDoc.ok) { setRmError(vDoc.error); return; }
-  const vNom = validarNombre(nombre, tipoDocumento);
-  if (!vNom.ok) { setRmError(vNom.error); return; }
-  if (telefono) {
-    const vTel = validarTelefono(telefono, tipoDocumento, false);
-    if (!vTel.ok) { setRmError(vTel.error); return; }
-  }
-  if (correo) {
-    const vCor = validarCorreo(correo);
-    if (!vCor.ok) { setRmError(vCor.error); return; }
-  }
-  if (!fechaEntrada || !fechaSalida || fechaSalida <= fechaEntrada) {
-    setRmError('La fecha de salida debe ser posterior a la fecha de llegada.');
+  // Validar TODOS los campos en simultáneo para señalar cada campo vacío o inválido
+  const okDoc = valRmDoc();
+  const okNom = valRmNombre();
+  const okTel = valRmTel();
+  const okCor = valRmCorreo();
+  const okHab = valRmHabitacion();
+  const okFec = valRmFechas();
+  const okOp = valRmNumOp();
+
+  if (!okDoc || !okNom || !okTel || !okCor || !okHab || !okFec || !okOp) {
+    setRmError('Revise los campos marcados en rojo antes de registrar la reserva.');
+    const primero = document.querySelector('#modalReservaManual .input-err');
+    primero?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    primero?.focus();
     return;
   }
 
@@ -1893,12 +2006,22 @@ export function initAdminListeners() {
     if (inp) {
       inp.placeholder = t === 'DNI' ? 'Ej: 75370571' : t === 'RUC' ? 'Ej: 20600585607' : t === 'CE' ? 'Ej: 001234567' : 'Ej: PA1234567';
     }
+    if ((inp?.value || '').trim()) valRmDoc();
+    else setRmCampoEstado('rmDoc', 'errRmDoc', '', undefined);
+    if ((document.getElementById('rmTel')?.value || '').trim()) valRmTel();
     setRmError('');
   });
   document.getElementById('rmDoc')?.addEventListener('input', () => { rmDocVerificado = false; setRmError(''); });
+  document.getElementById('rmDoc')?.addEventListener('blur', valRmDoc);
+  document.getElementById('rmNombre')?.addEventListener('blur', valRmNombre);
+  document.getElementById('rmTel')?.addEventListener('blur', valRmTel);
+  document.getElementById('rmCorreo')?.addEventListener('blur', valRmCorreo);
+  document.getElementById('rmNumOp')?.addEventListener('blur', valRmNumOp);
+  document.getElementById('rmHab')?.addEventListener('change', valRmHabitacion);
   document.getElementById('rmTipo')?.addEventListener('change', () => {
     poblarHabitacionesManual();
     actualizarResumenReservaManual();
+    valRmHabitacion();
   });
   document.getElementById('rmEntrada')?.addEventListener('change', e => {
     const en = e.target.value;
@@ -1909,6 +2032,8 @@ export function initAdminListeners() {
       if (!inpSa.value || inpSa.value <= en) inpSa.value = sig;
     }
     actualizarResumenReservaManual();
+    valRmFechas();
+    valRmHabitacion();
   });
   ['rmSalida', 'rmMetodo', 'rmPagoConf', 'rmCheckinAhora'].forEach(id => {
     document.getElementById(id)?.addEventListener('change', () => {
@@ -1917,6 +2042,9 @@ export function initAdminListeners() {
         if (cbP) cbP.checked = true;
       }
       actualizarResumenReservaManual();
+      if (id === 'rmSalida') valRmFechas();
+      if (id === 'rmCheckinAhora') valRmHabitacion();
+      if (id === 'rmMetodo' || id === 'rmPagoConf' || id === 'rmCheckinAhora') valRmNumOp();
     });
   });
 }

@@ -1578,8 +1578,12 @@ section.bloque {
   box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.12);
 }
 
-.campo-form input.input-ok { border-color: #10b981; }
-.campo-form input.input-err { border-color: #f43f5e; }
+.campo-form input.input-ok,
+.campo-form select.input-ok,
+.campo-form textarea.input-ok { border-color: #10b981; }
+.campo-form input.input-err,
+.campo-form select.input-err,
+.campo-form textarea.input-err { border-color: #f43f5e; box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.12); }
 .campo-error {
   display: block;
   font-size: 0.76rem;

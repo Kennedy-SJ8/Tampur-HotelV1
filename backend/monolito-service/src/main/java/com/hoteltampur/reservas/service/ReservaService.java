@@ -209,8 +209,54 @@ public class ReservaService {
             ));
         }
 
-        String numAsignado = disponibilidadService.asignarHabitacionLibre(
-                tipoHab, r.fechaEntrada(), r.fechaSalida(), r.numeroHabitacionPreferida());
+        String numAsignado;
+        String pref = (r.numeroHabitacionPreferida() != null && !r.numeroHabitacionPreferida().isBlank())
+                ? r.numeroHabitacionPreferida().trim().toUpperCase() : null;
+        if (pref != null) {
+            HabitacionEntity habPref = habitacionRepo.findById(pref).orElse(null);
+            if (habPref == null) {
+                return ResponseEntity.badRequest().body(Map.of("error", "La habitación #" + pref + " no existe."));
+            }
+            if (!tipoHab.equalsIgnoreCase(habPref.getTipo())) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                        "error", "La habitación #" + pref + " es de tipo " + habPref.getTipo() + ", no " + tipoHab + "."
+                ));
+            }
+            if ("Mantenimiento".equalsIgnoreCase(habPref.getEstado())) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                        "error", "La habitación #" + pref + " está en Mantenimiento. Elija otra habitación."
+                ));
+            }
+            if (checkinAhora && !"Libre".equalsIgnoreCase(habPref.getEstado())) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                        "error", "La habitación #" + pref + " se encuentra " + habPref.getEstado()
+                                + " actualmente. Para Check-in inmediato elija una habitación Libre o deje Asignación automática."
+                ));
+            }
+            if (!disponibilidadService.estaDisponible(pref, r.fechaEntrada(), r.fechaSalida())) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                        "error", "La habitación #" + pref + " ya está reservada en esas fechas. Elija otra habitación o cambie las fechas."
+                ));
+            }
+            numAsignado = pref;
+        } else if (checkinAhora) {
+            numAsignado = habitacionRepo.findByTipo(tipoHab).stream()
+                    .filter(h -> "Libre".equalsIgnoreCase(h.getEstado()))
+                    .sorted(Comparator.comparingInt(HabitacionEntity::getPisoSeguro)
+                            .thenComparingInt(HabitacionEntity::getNumeroSeguro))
+                    .map(HabitacionEntity::getId)
+                    .filter(id -> disponibilidadService.estaDisponible(id, r.fechaEntrada(), r.fechaSalida()))
+                    .findFirst()
+                    .orElse(null);
+            if (numAsignado == null) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                        "error", "No hay habitaciones " + tipoHab + " en estado Libre para Check-in inmediato hoy."
+                ));
+            }
+        } else {
+            numAsignado = disponibilidadService.asignarHabitacionLibre(
+                    tipoHab, r.fechaEntrada(), r.fechaSalida(), null);
+        }
         if (numAsignado == null) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
                     "error", "No hay habitaciones disponibles de tipo " + tipoHab + " para esas fechas."

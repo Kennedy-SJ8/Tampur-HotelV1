@@ -14,7 +14,7 @@
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-<link rel="stylesheet" href="css/styles.css?v=20261229f">
+<link rel="stylesheet" href="css/styles.css?v=20261229g">
 </head>
 <body>
 
@@ -909,6 +909,7 @@
           <option value="PASAPORTE">Pasaporte · Extranjero</option>
           <option value="CE">Carnet de Extranjería (CE)</option>
         </select>
+        <span class="campo-error" id="errRmTipoDoc"></span>
       </div>
       <div class="campo-form">
         <label for="rmDoc">N° Documento</label>
@@ -916,22 +917,26 @@
           <input type="text" id="rmDoc" placeholder="Ej: 75370571" maxlength="15" autocomplete="off">
           <button type="button" class="btn-sm btn-confirmar" id="btnRmBuscarDoc" onclick="buscarDocReservaManual()">Buscar</button>
         </div>
+        <span class="campo-error" id="errRmDoc"></span>
       </div>
     </div>
 
     <div class="campo-form">
       <label for="rmNombre">Nombre completo / Razón social</label>
       <input type="text" id="rmNombre" placeholder="Nombre del huésped o empresa" maxlength="120" autocomplete="off">
+      <span class="campo-error" id="errRmNombre"></span>
     </div>
 
     <div class="fila">
       <div class="campo-form">
-        <label for="rmTel">Teléfono / WhatsApp (opcional)</label>
+        <label for="rmTel">Teléfono / WhatsApp</label>
         <input type="tel" id="rmTel" placeholder="943 370 504 o +código" maxlength="20" autocomplete="off">
+        <span class="campo-error" id="errRmTel"></span>
       </div>
       <div class="campo-form">
-        <label for="rmCorreo">Correo electrónico (opcional)</label>
+        <label for="rmCorreo">Correo electrónico</label>
         <input type="email" id="rmCorreo" placeholder="huesped@correo.com" maxlength="100" autocomplete="off">
+        <span class="campo-error" id="errRmCorreo"></span>
       </div>
     </div>
 
@@ -944,12 +949,14 @@
           <option value="Queen">Queen</option>
           <option value="King">King</option>
         </select>
+        <span class="campo-error" id="errRmTipo"></span>
       </div>
       <div class="campo-form">
         <label for="rmHab">Habitación (opcional)</label>
         <select id="rmHab">
           <option value="">Asignación automática disponible</option>
         </select>
+        <span class="campo-error" id="errRmHab"></span>
       </div>
     </div>
 
@@ -957,10 +964,12 @@
       <div class="campo-form">
         <label for="rmEntrada">Fecha de llegada</label>
         <input type="date" id="rmEntrada">
+        <span class="campo-error" id="errRmEntrada"></span>
       </div>
       <div class="campo-form">
         <label for="rmSalida">Fecha de salida</label>
         <input type="date" id="rmSalida">
+        <span class="campo-error" id="errRmSalida"></span>
       </div>
       <div class="campo-form">
         <label for="rmHuespedes">Huéspedes</label>
@@ -968,6 +977,7 @@
           <option value="1">1 huésped</option>
           <option value="2">2 huéspedes</option>
         </select>
+        <span class="campo-error" id="errRmHuespedes"></span>
       </div>
     </div>
 
@@ -979,10 +989,12 @@
           <option value="yape">Yape (920 755 995)</option>
           <option value="plin">Plin (920 755 995)</option>
         </select>
+        <span class="campo-error" id="errRmMetodo"></span>
       </div>
       <div class="campo-form" id="rmOpWrap" style="display:none;">
-        <label for="rmNumOp">N° Operación Yape/Plin (opcional)</label>
+        <label for="rmNumOp">N° Operación Yape/Plin</label>
         <input type="text" id="rmNumOp" placeholder="Ej: 849201" maxlength="32" autocomplete="off">
+        <span class="campo-error" id="errRmNumOp"></span>
       </div>
     </div>
 
@@ -1254,9 +1266,9 @@
   </div>
 </div>
 
-<script src="js/config.js?v=20261229f"></script>
-<script src="js/i18n.js?v=20261229f"></script>
-<script type="module" src="js/main.js?v=20261229f"></script>
+<script src="js/config.js?v=20261229g"></script>
+<script src="js/i18n.js?v=20261229g"></script>
+<script type="module" src="js/main.js?v=20261229g"></script>
 
 <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
 <script>

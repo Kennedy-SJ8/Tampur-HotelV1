@@ -49,10 +49,10 @@ public class AppInfrastructureConfig {
 
     @Bean
     public CacheManager cacheManager() {
-        CaffeineCacheManager manager = new CaffeineCacheManager("decolectaDocs", "habitacionesCatalogo");
+        CaffeineCacheManager manager = new CaffeineCacheManager("habitaciones", "decolectaDocs", "habitacionesCatalogo");
         manager.setCaffeine(Caffeine.newBuilder()
                 .maximumSize(500)
-                .expireAfterWrite(12, TimeUnit.HOURS));
+                .expireAfterWrite(5, TimeUnit.MINUTES));
         return manager;
     }
 }
