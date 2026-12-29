@@ -55,12 +55,15 @@ public class PagosCorreoService implements NotificacionPagoPort {
         }
         try {
             boolean aprobado = "APROBADO".equalsIgnoreCase(estadoPago) || "APROBADO_AUTO".equalsIgnoreCase(estadoPago);
+            boolean esBanco = "transferencia".equalsIgnoreCase(metodo) || "interbancaria".equalsIgnoreCase(metodo);
             String titulo = aprobado ? "Pago aprobado · Reserva confirmada" : "Comprobante recibido · En verificación";
             String mensaje = aprobado
                     ? "Recepción verificó tu pago exitosamente. Tu reserva ya está <b>CONFIRMADA</b>."
-                    : "Hemos recibido tu comprobante de pago al <b>" + NUMERO_BILLETERA + "</b>. Recepción lo verificará en unos minutos y recibirás tu confirmación.";
+                    : (esBanco
+                        ? "Hemos recibido tu constancia de <b>" + formatearMetodo(metodo) + "</b>. Recepción validará el abono en cuenta bancaria y recibirás tu confirmación."
+                        : "Hemos recibido tu comprobante de pago al <b>" + NUMERO_BILLETERA + "</b>. Recepción lo verificará en unos minutos y recibirás tu confirmación.");
             enviar(correo, titulo + " - " + codigoReserva + " · Hotel Támpur",
-                    contenidoHtmlCliente(nombre, codigoReserva, voucher, metodo, monto, titulo, mensaje));
+                    contenidoHtmlCliente(nombre, codigoReserva, voucher, formatearMetodo(metodo), monto, titulo, mensaje));
             log.info("Correo de pago ({}) enviado a {}", estadoPago, correo);
         } catch (Exception e) {
             log.warn("No se pudo enviar el correo de pago {}: {}", codigoReserva, e.getMessage());
@@ -78,7 +81,7 @@ public class PagosCorreoService implements NotificacionPagoPort {
             return;
         }
         try {
-            String metUp = metodo != null ? metodo.toUpperCase() : "BILLETERA";
+            String metUp = formatearMetodo(metodo);
             String asunto = String.format("Pago reportado (%s S/ %.2f) · %s · Hotel Támpur",
                     metUp, monto != null ? monto : 0.0, codigoReserva);
             String html = contenidoHtmlRecepcion(codigoReserva, nombreHuesped, dni, telefono, correoHuesped,
@@ -88,6 +91,18 @@ public class PagosCorreoService implements NotificacionPagoPort {
         } catch (Exception e) {
             log.warn("No se pudo enviar alerta de pago a recepción: {}", e.getMessage());
         }
+    }
+
+    private String formatearMetodo(String metodo) {
+        if (metodo == null) return "PAGO DIGITAL";
+        return switch (metodo.trim().toLowerCase()) {
+            case "yape" -> "YAPE";
+            case "plin" -> "PLIN";
+            case "transferencia" -> "TRANSFERENCIA BANCARIA";
+            case "interbancaria" -> "INTERBANCARIA (CCI)";
+            case "efectivo" -> "EFECTIVO";
+            default -> metodo.trim().toUpperCase();
+        };
     }
 
     private void enviar(String para, String asunto, String html) throws Exception {

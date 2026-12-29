@@ -6,7 +6,10 @@ import org.springframework.stereotype.Component;
 public class BilleteraDigitalPagoStrategy implements MetodoPagoStrategy {
     @Override
     public boolean soporta(String metodo) {
-        return "yape".equalsIgnoreCase(metodo) || "plin".equalsIgnoreCase(metodo);
+        return "yape".equalsIgnoreCase(metodo)
+                || "plin".equalsIgnoreCase(metodo)
+                || "transferencia".equalsIgnoreCase(metodo)
+                || "interbancaria".equalsIgnoreCase(metodo);
     }
 
     @Override

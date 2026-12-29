@@ -349,6 +349,8 @@ async function renderReservas() {
           <option value="">Todos los pagos</option>
           <option value="yape">Yape</option>
           <option value="plin">Plin</option>
+          <option value="transferencia">Transferencia bancaria</option>
+          <option value="interbancaria">Interbancaria (CCI)</option>
           <option value="efectivo">Efectivo</option>
         </select>
         <div class="mon-toolbar-actions">
@@ -361,12 +363,16 @@ async function renderReservas() {
     const filas = rs.map(r => {
       const codSafe = escapeHtml(r.codigo);
       const pagoNorm = (r.metodoPago || 'efectivo').toLowerCase();
-      const esBilletera = pagoNorm === 'yape' || pagoNorm === 'plin';
+      const esBilletera = pagoNorm === 'yape' || pagoNorm === 'plin' || pagoNorm === 'transferencia' || pagoNorm === 'interbancaria';
       const pagoIcon = pagoNorm === 'yape'
         ? `<span class="badge-pago yape">${escapeHtml(tSafe('mon_badge_yape') || 'Yape')}</span>`
         : pagoNorm === 'plin'
           ? `<span class="badge-pago plin">${escapeHtml(tSafe('mon_badge_plin') || 'Plin')}</span>`
-          : `<span class="badge-pago efectivo">${escapeHtml(tSafe('mon_badge_efectivo') || 'Efectivo')}</span>`;
+          : pagoNorm === 'transferencia'
+            ? '<span class="badge-pago transferencia">Transferencia</span>'
+            : pagoNorm === 'interbancaria'
+              ? '<span class="badge-pago interbancaria">Interbancaria CCI</span>'
+              : `<span class="badge-pago efectivo">${escapeHtml(tSafe('mon_badge_efectivo') || 'Efectivo')}</span>`;
       const hoyBadge = r.checkinHoy ? `<span class="badge-hoy checkin">${escapeHtml(tSafe('mon_checkin_hoy'))}</span>`
         : r.checkoutHoy ? `<span class="badge-hoy checkout">${escapeHtml(tSafe('mon_checkout_hoy'))}</span>` : '';
       const verifBadge = r.documentoVerificado ? `<span class="badge-verif" title="Identidad verificada (RENIEC / SUNAT)">${svgIcon('check')} ${escapeHtml(r.tipoDocumento || 'DNI')}</span>` : '';
@@ -1085,14 +1091,16 @@ function valRmHabitacion() {
 
 function valRmNumOp() {
   const metodo = document.getElementById('rmMetodo')?.value || 'efectivo';
-  if (metodo !== 'yape' && metodo !== 'plin') {
+  const esDigital = metodo === 'yape' || metodo === 'plin' || metodo === 'transferencia' || metodo === 'interbancaria';
+  if (!esDigital) {
     setRmCampoEstado('rmNumOp', 'errRmNumOp', '', undefined);
     return true;
   }
   const val = (document.getElementById('rmNumOp')?.value || '').trim();
   const pagoConf = Boolean(document.getElementById('rmPagoConf')?.checked) || Boolean(document.getElementById('rmCheckinAhora')?.checked);
   if (pagoConf && !val) {
-    setRmCampoEstado('rmNumOp', 'errRmNumOp', `Ingrese el N° de operación de ${metodo.toUpperCase()} para confirmar el pago.`, false);
+    const lbl = metodo === 'transferencia' ? 'Transferencia' : metodo === 'interbancaria' ? 'Interbancaria (CCI)' : metodo.toUpperCase();
+    setRmCampoEstado('rmNumOp', 'errRmNumOp', `Ingrese el N° de operación de ${lbl} para confirmar el pago.`, false);
     return false;
   }
   if (!val) {
@@ -1131,7 +1139,7 @@ function actualizarResumenReservaManual() {
   const sa = document.getElementById('rmSalida')?.value || '';
   const metodo = document.getElementById('rmMetodo')?.value || 'efectivo';
   const opWrap = document.getElementById('rmOpWrap');
-  if (opWrap) opWrap.style.display = (metodo === 'yape' || metodo === 'plin') ? 'block' : 'none';
+  if (opWrap) opWrap.style.display = (metodo === 'yape' || metodo === 'plin' || metodo === 'transferencia' || metodo === 'interbancaria') ? 'block' : 'none';
 
   const hoyIso = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' });
   const cbCheckin = document.getElementById('rmCheckinAhora');

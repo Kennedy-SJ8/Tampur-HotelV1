@@ -14,7 +14,7 @@
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-<link rel="stylesheet" href="css/styles.css?v=20261229g">
+<link rel="stylesheet" href="css/styles.css?v=20261229h">
 </head>
 <body>
 
@@ -542,7 +542,7 @@
             <div class="punto"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></div>
             <div>
               <h3 data-i18n="dato_pago">Medios de pago</h3>
-              <p>Yape, Plin y efectivo en recepción</p>
+              <p>Yape, Plin, Transferencia bancaria / CCI y efectivo</p>
             </div>
           </div>
         </div>
@@ -678,6 +678,8 @@
         <select id="rMetodo">
           <option value="yape">Yape</option>
           <option value="plin">Plin</option>
+          <option value="transferencia">Transferencia bancaria</option>
+          <option value="interbancaria">Transferencia interbancaria (CCI)</option>
           <option value="efectivo" data-i18n="reserva_efectivo">Efectivo en recepción</option>
         </select>
       </div>
@@ -692,15 +694,19 @@
     <div id="qrBox" style="display:none">
       <div class="pago-box">
         <div class="pago-badge" id="pagoBadge">YAPE</div>
-        <div class="pago-qr-wrap">
+        <div class="pago-qr-wrap" id="pagoQrWrap">
           <img id="qrPagoImg" class="pago-qr-img" src="assets/img/qr-yape.jpg" alt="Código QR Yape Hotel Támpur">
         </div>
+        <div class="pago-banco-box" id="pagoBancoBox" style="display:none;">
+          <b id="pagoBancoTitulo">Transferencia Bancaria · Hotel Támpur</b>
+          <p id="pagoBancoDesc">Realice el abono desde su banca móvil o web al titular <b>Hotel Támpur</b>. Si necesita el N° de cuenta o CCI exacto, solicítelo al WhatsApp <b>920 755 995</b> y adjunte aquí su constancia.</p>
+        </div>
         <p class="pago-monto"><span data-i18n="pago_monto">Monto exacto</span>: <b id="qrMonto">S/ 0</b></p>
-        <p class="pago-numero">
+        <p class="pago-numero" id="pagoNumeroRow">
           <span data-i18n="pago_numero">Al número</span>: <b>920 755 995</b>
           <button type="button" class="btn-copy-num" onclick="copiarNumeroBilletera()">Copiar</button>
         </p>
-        <div class="pago-pasos">
+        <div class="pago-pasos" id="pagoPasosWallet">
           <p><b data-i18n="pago_como_pagar">Cómo pagar:</b></p>
           <ol>
             <li><span data-i18n="pago_paso1">Abre la app de</span> <span id="pagoApp">Yape</span></li>
@@ -988,11 +994,13 @@
           <option value="efectivo">Efectivo en recepción</option>
           <option value="yape">Yape (920 755 995)</option>
           <option value="plin">Plin (920 755 995)</option>
+          <option value="transferencia">Transferencia bancaria</option>
+          <option value="interbancaria">Transferencia interbancaria (CCI)</option>
         </select>
         <span class="campo-error" id="errRmMetodo"></span>
       </div>
       <div class="campo-form" id="rmOpWrap" style="display:none;">
-        <label for="rmNumOp">N° Operación Yape/Plin</label>
+        <label for="rmNumOp">N° Operación / Referencia bancaria</label>
         <input type="text" id="rmNumOp" placeholder="Ej: 849201" maxlength="32" autocomplete="off">
         <span class="campo-error" id="errRmNumOp"></span>
       </div>
@@ -1266,9 +1274,9 @@
   </div>
 </div>
 
-<script src="js/config.js?v=20261229g"></script>
-<script src="js/i18n.js?v=20261229g"></script>
-<script type="module" src="js/main.js?v=20261229g"></script>
+<script src="js/config.js?v=20261229h"></script>
+<script src="js/i18n.js?v=20261229h"></script>
+<script type="module" src="js/main.js?v=20261229h"></script>
 
 <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
 <script>

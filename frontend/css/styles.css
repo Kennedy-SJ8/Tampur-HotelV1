@@ -5517,3 +5517,41 @@ body.tema-oscuro .btn-manual-res {
 .tampur-cf-btn-danger { background: linear-gradient(135deg, #e11d48, #be123c); box-shadow: 0 10px 22px -6px rgba(225, 29, 72, 0.45); }
 .tampur-cf-btn-warn { background: linear-gradient(135deg, #f59e0b, #d97706); box-shadow: 0 10px 22px -6px rgba(217, 119, 6, 0.45); }
 .tampur-cf-btn-ok { background: linear-gradient(135deg, #10b981, #059669); box-shadow: 0 10px 22px -6px rgba(5, 150, 105, 0.45); }
+
+/* Badges y caja de Transferencia Bancaria / Interbancaria (CCI) */
+.pago-badge.transferencia,
+.badge-pago.transferencia {
+  background: rgba(37, 99, 235, 0.14);
+  color: #1d4ed8;
+  border-color: rgba(37, 99, 235, 0.32);
+}
+.pago-badge.interbancaria,
+.badge-pago.interbancaria {
+  background: rgba(14, 116, 144, 0.16);
+  color: #0e7490;
+  border-color: rgba(14, 116, 144, 0.34);
+}
+body.tema-oscuro .pago-badge.transferencia,
+body.tema-oscuro .badge-pago.transferencia { color: #93c5fd; }
+body.tema-oscuro .pago-badge.interbancaria,
+body.tema-oscuro .badge-pago.interbancaria { color: #67e8f9; }
+.pago-banco-box {
+  background: var(--bg-surface);
+  border: 1px dashed rgba(37, 99, 235, 0.35);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin: 10px 0 12px;
+  text-align: left;
+}
+.pago-banco-box b {
+  display: block;
+  font-size: 0.88rem;
+  color: var(--text-main);
+  margin-bottom: 4px;
+}
+.pago-banco-box p {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+  margin: 0;
+}

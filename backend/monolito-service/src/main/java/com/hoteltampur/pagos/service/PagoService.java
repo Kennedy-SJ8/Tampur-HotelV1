@@ -124,8 +124,9 @@ public class PagoService {
             notificacionPagoPort.enviarConfirmacionPago(correo, nombre, reserva.getCodigo(), voucher, metodo, montoVerificado, estado);
         }
 
-        // Si el cliente reportó pago por Yape/Plin (o tarjeta), alertar de inmediato por correo a Recepción
-        if ("yape".equals(metodo) || "plin".equals(metodo)) {
+        // Si el cliente reportó pago por Yape, Plin, Transferencia o Interbancaria (CCI), alertar a Recepción
+        if ("yape".equals(metodo) || "plin".equals(metodo)
+                || "transferencia".equals(metodo) || "interbancaria".equals(metodo)) {
             notificacionPagoPort.enviarAlertaRecepcionPagoReportado(
                     reserva.getCodigo(),
                     reserva.getNombre(),

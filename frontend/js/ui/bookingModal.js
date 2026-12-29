@@ -183,10 +183,14 @@ function valTerminos() {
   return true;
 }
 
+function esMetodoConVoucher(metodo) {
+  return metodo === 'yape' || metodo === 'plin' || metodo === 'transferencia' || metodo === 'interbancaria';
+}
+
 function valVoucher() {
   const metodo = document.getElementById('rMetodo').value;
   const voucher = document.getElementById('rVoucher').files[0];
-  if (metodo === 'yape' || metodo === 'plin') {
+  if (esMetodoConVoucher(metodo)) {
     if (!voucher) { setError('errVoucher', 'Adjunte la captura del comprobante de pago para continuar.'); return false; }
     if (!voucher.type || !voucher.type.startsWith('image/')) { setError('errVoucher', 'El archivo debe ser una imagen (JPG, PNG o WEBP).'); return false; }
     if (voucher.size > 10 * 1024 * 1024) { setError('errVoucher', 'La imagen supera los 10 MB. Suba una captura más ligera.'); return false; }
@@ -407,12 +411,40 @@ function actualizarMetodoPago() {
   const efBox = document.getElementById('efectivoBox');
   const badge = document.getElementById('pagoBadge');
   const app = document.getElementById('pagoApp');
+  const qrWrap = document.getElementById('pagoQrWrap');
+  const bancoBox = document.getElementById('pagoBancoBox');
+  const bancoTit = document.getElementById('pagoBancoTitulo');
+  const bancoDesc = document.getElementById('pagoBancoDesc');
+  const numRow = document.getElementById('pagoNumeroRow');
+  const pasosWallet = document.getElementById('pagoPasosWallet');
+
   if (m === 'yape' || m === 'plin') {
     box.style.display = 'block';
     if (efBox) efBox.style.display = 'none';
+    if (qrWrap) qrWrap.style.display = 'flex';
+    if (bancoBox) bancoBox.style.display = 'none';
+    if (numRow) numRow.style.display = 'flex';
+    if (pasosWallet) pasosWallet.style.display = 'block';
     badge.textContent = m.toUpperCase();
     badge.className = 'pago-badge ' + m;
     app.textContent = m === 'yape' ? 'Yape' : 'Plin';
+    generarQrYape();
+  } else if (m === 'transferencia' || m === 'interbancaria') {
+    box.style.display = 'block';
+    if (efBox) efBox.style.display = 'none';
+    if (qrWrap) qrWrap.style.display = 'none';
+    if (bancoBox) bancoBox.style.display = 'block';
+    if (numRow) numRow.style.display = 'none';
+    if (pasosWallet) pasosWallet.style.display = 'none';
+    const esCci = m === 'interbancaria';
+    badge.textContent = esCci ? 'INTERBANCARIA (CCI)' : 'TRANSFERENCIA BANCARIA';
+    badge.className = 'pago-badge ' + m;
+    if (bancoTit) bancoTit.textContent = esCci ? 'Transferencia Interbancaria (CCI) · Hotel Támpur' : 'Transferencia Bancaria Directa · Hotel Támpur';
+    if (bancoDesc) {
+      bancoDesc.innerHTML = esCci
+        ? 'Realice el abono interbancario (CCI) desde cualquier banco del Perú a favor de <b>Hotel Támpur</b>. Si requiere el código CCI exacto, escríbanos al WhatsApp <b>920 755 995</b> y adjunte aquí su constancia.'
+        : 'Realice la transferencia bancaria desde su banca móvil o web a favor de <b>Hotel Támpur</b>. Si requiere el número de cuenta exacto, solicítelo al WhatsApp <b>920 755 995</b> y adjunte aquí su constancia.';
+    }
     generarQrYape();
   } else {
     box.style.display = 'none';

@@ -72,6 +72,8 @@ export function calcularMetricasReporte(reservas = [], habitaciones = [], pagos 
   const metodos = [
     { key: 'yape', label: 'Yape' },
     { key: 'plin', label: 'Plin' },
+    { key: 'transferencia', label: 'Transferencia' },
+    { key: 'interbancaria', label: 'Interbancaria (CCI)' },
     { key: 'efectivo', label: 'Efectivo' }
   ];
   const porMetodo = metodos.map(m => {
