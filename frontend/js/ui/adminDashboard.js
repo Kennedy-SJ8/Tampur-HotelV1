@@ -360,8 +360,10 @@ async function renderReservas() {
       const yaEscaneadaQr = estQrUp === 'CHECKED_IN' || estQrUp === 'CHECKED_OUT';
       const puedeReasignarHab = puedeOperar && r.estado !== 'Cancelada' && estQrUp !== 'CHECKED_OUT';
       const puedeExtender = puedeOperar && r.estado !== 'Cancelada' && estQrUp !== 'CHECKED_OUT';
+      const puedeCheckoutDirecto = puedeOperar && r.estado !== 'Cancelada' && estQrUp === 'CHECKED_IN';
       const puedeAvisarCheckout = puedeOperar && r.estado !== 'Cancelada' && estQrUp !== 'CHECKED_OUT' && (estQrUp === 'CHECKED_IN' || r.checkoutHoy);
       const vencidoHoy = r.estado !== 'Cancelada' && estQrUp === 'CHECKED_IN' && r.fechaSalida && r.fechaSalida < hoyIso;
+      const waHuespedUrl = (puedeCheckoutDirecto && r.telefono) ? construirUrlWhatsappCheckout(r, vencidoHoy) : '';
 
       return `
       <tr class="${escapeHtml(rowCls)}" data-estado="${escapeHtml(r.estado || '')}" data-pago="${escapeHtml(pagoNorm)}">
@@ -408,8 +410,10 @@ async function renderReservas() {
           <div class="res-actions-grid">
             ${esBilletera ? `<button class="btn-sm btn-voucher-ver btn-ico-inline" data-ver-voucher="${codSafe}" title="Ver y ampliar comprobante Yape/Plin">${svgIcon('receipt')} Ver Voucher</button>` : ''}
             <button class="btn-sm btn-qr-ver btn-ico-inline" data-ver-qr="${codSafe}">${svgIcon('qr')} QR</button>
+            ${puedeCheckoutDirecto ? `<button class="btn-sm btn-checkout-dir btn-ico-inline" data-checkout-dir="${codSafe}" title="Registrar salida y enviar la habitación a Limpieza">${svgIcon('logOut')} Check-out</button>` : ''}
             ${puedeExtender ? `<button class="btn-sm btn-extender btn-ico-inline" data-extender-cod="${codSafe}" title="Agregar noches adicionales si el huésped desea quedarse más días">${svgIcon('calendarPlus')} + Extender</button>` : ''}
             ${puedeAvisarCheckout ? `<button class="btn-sm btn-avisar-co btn-ico-inline" data-avisar-co="${codSafe}" title="Enviar correo de aviso de Check-out a recepción y huésped">${svgIcon('mail')} Avisar Check-out</button>` : ''}
+            ${waHuespedUrl ? `<a class="btn-sm btn-wa-huesped btn-ico-inline" href="${escapeHtml(waHuespedUrl)}" target="_blank" rel="noopener" title="Escribir al huésped por WhatsApp">${svgIcon('message')} WhatsApp</a>` : ''}
             ${!yaEscaneadaQr && puedeOperar && r.estado !== 'Confirmada' ? `<button class="btn-sm btn-confirmar btn-ico-inline" data-estado-cod="${codSafe}" data-estado-val="Confirmada" data-pago-tipo="${escapeHtml(pagoNorm)}" data-monto="${Number(r.total || 0)}">${svgIcon('check')} ${pagoNorm === 'efectivo' ? 'Cobrar Efectivo' : escapeHtml(tSafe('mon_confirmar'))}</button>` : ''}
             ${!yaEscaneadaQr && puedeOperar && r.estado !== 'Cancelada' ? (esBilletera
               ? `<button class="btn-sm btn-cancelar btn-ico-inline" data-cancel-con-voucher="${codSafe}" title="Debe revisar el voucher antes de cancelar este pago">${svgIcon('x')} Revisar y Cancelar</button>`
@@ -477,6 +481,7 @@ async function renderReservas() {
     cont.querySelectorAll('[data-ver-voucher]').forEach(b => b.addEventListener('click', () => abrirModalVoucherAdmin(b.dataset.verVoucher, false)));
     cont.querySelectorAll('[data-cancel-con-voucher]').forEach(b => b.addEventListener('click', () => abrirModalVoucherAdmin(b.dataset.cancelConVoucher, true)));
     cont.querySelectorAll('[data-asignar-hab]').forEach(b => b.addEventListener('click', () => asignarHabitacion(b.dataset.asignarHab)));
+    cont.querySelectorAll('[data-checkout-dir]').forEach(b => b.addEventListener('click', () => registrarCheckoutDirectoAdmin(b.dataset.checkoutDir)));
     cont.querySelectorAll('[data-extender-cod]').forEach(b => b.addEventListener('click', () => extenderEstadiaAdmin(b.dataset.extenderCod)));
     cont.querySelectorAll('[data-avisar-co]').forEach(b => b.addEventListener('click', () => enviarAlertaCheckoutAdmin(b.dataset.avisarCo)));
     cont.querySelectorAll('[data-estado-cod]').forEach(b => b.addEventListener('click', () => accionReservaBackend(b.dataset.estadoCod, b.dataset.estadoVal, b.dataset.pagoTipo, Number(b.dataset.monto || 0))));
@@ -745,13 +750,73 @@ async function verificarVoucherBackend(pagoId, aprobar) {
   }
 }
 
+function construirUrlWhatsappCheckout(r, vencido) {
+  const limpio = String(r.telefono || '').replace(/[^0-9+]/g, '');
+  if (!limpio) return '';
+  let digitos = limpio.replace(/\+/g, '');
+  if (!limpio.startsWith('+') && digitos.length === 9 && digitos.startsWith('9')) {
+    digitos = '51' + digitos;
+  }
+  if (digitos.length < 8) return '';
+  const hab = r.numeroHabitacion ? `Hab. #${r.numeroHabitacion}` : (r.tipoHabitacion || 'su habitación');
+  const estadoTxt = vencido
+    ? `su estadía en ${hab} (reserva ${r.codigo}) venció el ${r.fechaSalida}`
+    : `su estadía en ${hab} (reserva ${r.codigo}) finaliza hoy (${r.fechaSalida})`;
+  const msg = `Hola ${r.nombre}, le saludamos de Recepción de Hotel Támpur. Le informamos que ${estadoTxt}. ¿Podría confirmarnos si ya desocupará la habitación o si desea extender su estadía por días adicionales?`;
+  return `https://wa.me/${digitos}?text=${encodeURIComponent(msg)}`;
+}
+
+async function registrarCheckoutDirectoAdmin(codigo) {
+  const lockKey = 'checkout:' + codigo;
+  if (operacionesEnCurso.has(lockKey)) return;
+  const r = reservasCacheAdmin.find(x => x.codigo === codigo);
+  const hab = r?.numeroHabitacion ? `Hab. #${r.numeroHabitacion}` : 'la habitación';
+  if (!confirm(`¿Registrar CHECK-OUT ahora para ${r ? r.nombre : codigo} (${hab})?\n\nLa estadía se marcará como Finalizada y ${hab} pasará automáticamente a Limpieza Pendiente.`)) return;
+  operacionesEnCurso.add(lockKey);
+  try {
+    const res = await fetchAdmin(API_RESERVAS + '/api/checkin-out/escanear', {
+      method: 'POST',
+      body: JSON.stringify({
+        codigoQr: codigo,
+        accion: 'CHECK_OUT',
+        metodoEscaneo: 'PANEL_RECEPCION',
+        forzar: true,
+        observacion: 'Check-out registrado desde Monitorear reservas'
+      })
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast(d.error || 'No se pudo registrar el Check-out.', res.status === 409 ? 'warn' : 'err', 4500);
+      return;
+    }
+    showToast(d.mensaje || `Check-out registrado. ${hab} enviada a Limpieza Pendiente.`, 'ok', 4600);
+    calCache = null;
+    renderReservas();
+  } catch (e) {
+    if (e.message !== '401') showToast('Error de conexión al registrar Check-out.', 'err');
+  } finally {
+    operacionesEnCurso.delete(lockKey);
+  }
+}
+
 async function extenderEstadiaAdmin(codigo) {
   const lockKey = 'ext:' + codigo;
   if (operacionesEnCurso.has(lockKey)) return;
   const r = reservasCacheAdmin.find(x => x.codigo === codigo);
+  const hoyIso = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' });
+  let sugeridas = 1;
+  let notaVencido = '';
+  if (r && r.fechaSalida && r.fechaSalida < hoyIso) {
+    const msDia = 86400000;
+    const fSal = new Date(r.fechaSalida + 'T00:00:00');
+    const fHoy = new Date(hoyIso + 'T00:00:00');
+    const diasAtraso = Math.max(1, Math.round((fHoy - fSal) / msDia));
+    sugeridas = Math.min(30, diasAtraso + 1);
+    notaVencido = `\n⚠ Esta estadía venció hace ${diasAtraso} día(s). Para cubrir hasta mañana se sugieren ${sugeridas} noches.`;
+  }
   const entrada = prompt(
-    `Extender estadía de ${r ? r.nombre : codigo} (salida actual: ${r ? r.fechaSalida : '—'}).\n¿Cuántas noches adicionales desea agregar? (1 a 30)`,
-    '1'
+    `Extender estadía de ${r ? r.nombre : codigo} (salida actual: ${r ? r.fechaSalida : '—'}).${notaVencido}\n¿Cuántas noches adicionales desea agregar? (1 a 30)`,
+    String(sugeridas)
   );
   if (entrada === null) return;
   const noches = parseInt(String(entrada).trim(), 10);

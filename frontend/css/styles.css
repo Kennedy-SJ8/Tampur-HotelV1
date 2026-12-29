@@ -5214,3 +5214,16 @@ body.tema-oscuro .btn-extender { color: #93c5fd; }
   border-color: rgba(245, 158, 11, 0.38);
 }
 body.tema-oscuro .btn-avisar-co { color: #fcd34d; }
+.btn-checkout-dir {
+  background: rgba(225, 29, 72, 0.12);
+  color: #be123c;
+  border-color: rgba(225, 29, 72, 0.34);
+}
+body.tema-oscuro .btn-checkout-dir { color: #fda4af; }
+.btn-wa-huesped {
+  background: rgba(34, 197, 94, 0.14);
+  color: #15803d;
+  border-color: rgba(34, 197, 94, 0.36);
+  text-decoration: none;
+}
+body.tema-oscuro .btn-wa-huesped { color: #86efac; }
